@@ -1,3 +1,27 @@
 <resources>
-    <string name="app_name">My Application</string>
+    <string name="app_name">Daygrid</string>
+    <string name="tagline">Your day, classes, and grades—connected in one Pixel hub.</string>
+    <string name="action_sign_in_google">Sign in with Google</string>
+    <string name="action_sign_out">Sign out</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_reoptimize">Re-optimize</string>
+    <string name="action_schedule_study">Schedule study</string>
+    <string name="action_add_grade">Add grade</string>
+    <string name="nav_today">Today</string>
+    <string name="nav_calendar">Calendar</string>
+    <string name="nav_tasks">Tasks</string>
+    <string name="nav_grades">Grades</string>
+    <string name="cd_settings">Open settings</string>
+    <string name="cd_quick_add">Quick add item</string>
+    <string name="cd_welcome_hero">Minimalist sunlit Material You landscape illustration</string>
+    <string name="cd_refresh_weather">Refresh live weather</string>
+    <string name="cd_use_location">Use approximate location</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_previous_week">Previous week</string>
+    <string name="cd_next_week">Next week</string>
+    <string name="cd_pin_task">Pin or unpin scheduled slot</string>
 </resources>

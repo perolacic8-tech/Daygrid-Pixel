@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "Daygrid",
+  "description": "All-in-one Pixel daily dashboard combining live weather, unified calendar, smart auto-scheduled tasks, and a weighted academic grade tracker and timetable.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

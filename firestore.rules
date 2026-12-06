@@ -1,0 +1,298 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalId(data, field) {
+      return !(field in data) || data[field] == null || isValidId(data[field]);
+    }
+
+    function isOptionalIntRange(data, field, minVal, maxVal) {
+      return !(field in data) || data[field] == null || (data[field] is int && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserSettings(data) {
+      return data.gradingScale in ['DE_1_6', 'DE_ABITUR_15', 'CH_1_6', 'PERCENT_100', 'US_GPA_4'] &&
+             data.activeSemester is string && data.activeSemester.size() >= 1 && data.activeSemester.size() <= 60 &&
+             data.workDayStartMin is int && data.workDayStartMin >= 0 && data.workDayStartMin <= 1410 &&
+             data.workDayEndMin is int && data.workDayEndMin >= 30 && data.workDayEndMin <= 1440 &&
+             data.workDayEndMin > data.workDayStartMin &&
+             data.bufferMin is int && data.bufferMin >= 0 && data.bufferMin <= 60 &&
+             data.weatherCity is string && data.weatherCity.size() >= 1 && data.weatherCity.size() <= 100 &&
+             data.weatherLat is number && data.weatherLat >= -90 && data.weatherLat <= 90 &&
+             data.weatherLon is number && data.weatherLon >= -180 && data.weatherLon <= 180 &&
+             data.useFahrenheit is bool &&
+             data.useDynamicColor is bool &&
+             data.themeMode in ['SYSTEM', 'LIGHT', 'DARK'] &&
+             data.weekParityMode in ['A', 'B'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCalendarEvent(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.dateEpochDay is int && data.dateEpochDay >= 0 && data.dateEpochDay <= 100000 &&
+             data.startMin is int && data.startMin >= 0 && data.startMin <= 1439 &&
+             data.endMin is int && data.endMin >= 1 && data.endMin <= 1440 &&
+             data.endMin > data.startMin &&
+             data.eventType in ['PERSONAL', 'EXAM', 'STUDY', 'DEADLINE'] &&
+             data.colorIndex is int && data.colorIndex >= 0 && data.colorIndex <= 7 &&
+             isOptionalString(data, 'notes', 500) &&
+             isOptionalString(data, 'location', 120) &&
+             isOptionalId(data, 'subjectId') &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTaskItem(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.priority in ['URGENT', 'HIGH', 'MEDIUM', 'LOW'] &&
+             data.durationMin is int && data.durationMin >= 10 && data.durationMin <= 480 &&
+             data.autoSchedule is bool &&
+             data.pinned is bool &&
+             data.completed is bool &&
+             isOptionalString(data, 'notes', 500) &&
+             isOptionalIntRange(data, 'dueEpochDay', 0, 100000) &&
+             isOptionalId(data, 'subjectId') &&
+             isOptionalIntRange(data, 'scheduledDateEpochDay', 0, 100000) &&
+             isOptionalIntRange(data, 'scheduledStartMin', 0, 1439) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSubject(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.semester is string && data.semester.size() >= 1 && data.semester.size() <= 60 &&
+             data.colorIndex is int && data.colorIndex >= 0 && data.colorIndex <= 7 &&
+             data.creditWeight is number && data.creditWeight >= 0.1 && data.creditWeight <= 20.0 &&
+             data.targetGrade is number && data.targetGrade >= 0.0 && data.targetGrade <= 100.0 &&
+             data.writtenWeight is int && data.writtenWeight >= 0 && data.writtenWeight <= 100 &&
+             data.oralWeight is int && data.oralWeight >= 0 && data.oralWeight <= 100 &&
+             data.homeworkWeight is int && data.homeworkWeight >= 0 && data.homeworkWeight <= 100 &&
+             (data.writtenWeight + data.oralWeight + data.homeworkWeight) > 0 &&
+             (data.writtenWeight + data.oralWeight + data.homeworkWeight) <= 100 &&
+             isOptionalString(data, 'teacher', 80) &&
+             isOptionalString(data, 'room', 60) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGradeEntry(data) {
+      return isValidId(data.subjectId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.category in ['WRITTEN', 'ORAL', 'HOMEWORK'] &&
+             data.score is number && data.score >= 0.0 && data.score <= 100.0 &&
+             data.entryWeight is number && data.entryWeight >= 0.1 && data.entryWeight <= 10.0 &&
+             data.dateEpochDay is int && data.dateEpochDay >= 0 && data.dateEpochDay <= 100000 &&
+             isOptionalString(data, 'notes', 400) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidClassSlot(data) {
+      return isValidId(data.subjectId) &&
+             data.dayOfWeek is int && data.dayOfWeek >= 1 && data.dayOfWeek <= 6 &&
+             data.startMin is int && data.startMin >= 0 && data.startMin <= 1439 &&
+             data.endMin is int && data.endMin >= 1 && data.endMin <= 1440 &&
+             data.endMin > data.startMin &&
+             data.weekParity in ['ALL', 'A', 'B'] &&
+             isOptionalString(data, 'room', 60) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function subjectExists(userId, subjectId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/subjects/$(subjectId));
+    }
+
+    // --- User-Scoped Collections ---
+    match /users/{userId} {
+
+      // 1. Settings
+      match /settings/{settingsId} {
+        allow get: if isOwner(userId) && isValidId(settingsId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         settingsId == 'preferences' &&
+                         incoming().keys().hasAll([
+                           'gradingScale', 'activeSemester', 'workDayStartMin', 'workDayEndMin',
+                           'bufferMin', 'weatherCity', 'weatherLat', 'weatherLon',
+                           'useFahrenheit', 'useDynamicColor', 'themeMode', 'weekParityMode',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'gradingScale', 'activeSemester', 'workDayStartMin', 'workDayEndMin',
+                           'bufferMin', 'weatherCity', 'weatherLat', 'weatherLon',
+                           'useFahrenheit', 'useDynamicColor', 'themeMode', 'weekParityMode',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidUserSettings(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidUserSettings(incoming()) &&
+                         settingsId == 'preferences' &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'gradingScale', 'activeSemester', 'workDayStartMin', 'workDayEndMin',
+                           'bufferMin', 'weatherCity', 'weatherLat', 'weatherLon',
+                           'useFahrenheit', 'useDynamicColor', 'themeMode', 'weekParityMode',
+                           'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(settingsId);
+      }
+
+      // 2. Calendar Events
+      match /events/{eventId} {
+        allow get: if isOwner(userId) && isValidId(eventId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(eventId) &&
+                         incoming().keys().hasAll(['title', 'dateEpochDay', 'startMin', 'endMin', 'eventType', 'colorIndex', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'notes', 'location', 'dateEpochDay', 'startMin', 'endMin', 'eventType', 'subjectId', 'colorIndex', 'createdAt', 'updatedAt']) &&
+                         isValidCalendarEvent(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidCalendarEvent(incoming()) &&
+                         isValidId(eventId) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'notes', 'location', 'dateEpochDay', 'startMin', 'endMin',
+                           'eventType', 'subjectId', 'colorIndex', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(eventId);
+      }
+
+      // 3. Auto-Scheduled Tasks
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         incoming().keys().hasAll(['title', 'priority', 'durationMin', 'autoSchedule', 'pinned', 'completed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'title', 'notes', 'priority', 'durationMin', 'dueEpochDay', 'subjectId',
+                           'autoSchedule', 'pinned', 'completed', 'scheduledDateEpochDay',
+                           'scheduledStartMin', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTaskItem(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidTaskItem(incoming()) &&
+                         isValidId(taskId) &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action: Toggle completion
+                           incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+                           // Action: Reschedule / Pin / Auto-optimize slot
+                           incoming().diff(existing()).affectedKeys().hasOnly(['scheduledDateEpochDay', 'scheduledStartMin', 'pinned', 'autoSchedule', 'updatedAt']) ||
+                           // Action: Full edit of mutable task fields
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'notes', 'priority', 'durationMin', 'dueEpochDay', 'subjectId',
+                             'autoSchedule', 'pinned', 'completed', 'scheduledDateEpochDay',
+                             'scheduledStartMin', 'updatedAt'
+                           ])
+                         );
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      // 4. Academic Subjects
+      match /subjects/{subjectId} {
+        allow get: if isOwner(userId) && isValidId(subjectId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(subjectId) &&
+                         incoming().keys().hasAll([
+                           'name', 'semester', 'colorIndex', 'creditWeight', 'targetGrade',
+                           'writtenWeight', 'oralWeight', 'homeworkWeight', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'name', 'semester', 'teacher', 'room', 'colorIndex', 'creditWeight',
+                           'targetGrade', 'writtenWeight', 'oralWeight', 'homeworkWeight',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSubject(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidSubject(incoming()) &&
+                         isValidId(subjectId) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'semester', 'teacher', 'room', 'colorIndex', 'creditWeight',
+                           'targetGrade', 'writtenWeight', 'oralWeight', 'homeworkWeight', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(subjectId);
+      }
+
+      // 5. Grade Entries (linked to existing Subject)
+      match /grades/{gradeId} {
+        allow get: if isOwner(userId) && isValidId(gradeId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(gradeId) &&
+                         incoming().keys().hasAll(['subjectId', 'title', 'category', 'score', 'entryWeight', 'dateEpochDay', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['subjectId', 'title', 'category', 'score', 'entryWeight', 'dateEpochDay', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidGradeEntry(incoming()) &&
+                         subjectExists(userId, incoming().subjectId);
+        allow update: if isOwner(userId) &&
+                         isValidGradeEntry(incoming()) &&
+                         isValidId(gradeId) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().subjectId == existing().subjectId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'category', 'score', 'entryWeight', 'dateEpochDay', 'notes', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(gradeId);
+      }
+
+      // 6. Recurring Class Timetable Slots (linked to existing Subject)
+      match /classSlots/{slotId} {
+        allow get: if isOwner(userId) && isValidId(slotId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(slotId) &&
+                         incoming().keys().hasAll(['subjectId', 'dayOfWeek', 'startMin', 'endMin', 'weekParity', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['subjectId', 'dayOfWeek', 'startMin', 'endMin', 'room', 'weekParity', 'createdAt', 'updatedAt']) &&
+                         isValidClassSlot(incoming()) &&
+                         subjectExists(userId, incoming().subjectId);
+        allow update: if isOwner(userId) &&
+                         isValidClassSlot(incoming()) &&
+                         isValidId(slotId) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().subjectId == existing().subjectId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'dayOfWeek', 'startMin', 'endMin', 'room', 'weekParity', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(slotId);
+      }
+    }
+  }
+}

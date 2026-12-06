@@ -1,0 +1,234 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Per-user scheduling hours, grading scale, weather location, and Pixel theme preferences.",
+      "type": "object",
+      "properties": {
+        "gradingScale": {
+          "type": "string",
+          "enum": ["DE_1_6", "DE_ABITUR_15", "CH_1_6", "PERCENT_100", "US_GPA_4"],
+          "description": "Active academic grading scale."
+        },
+        "activeSemester": {
+          "type": "string",
+          "description": "Current semester or term label."
+        },
+        "workDayStartMin": {
+          "type": "integer",
+          "description": "Auto-scheduler window start in minutes from midnight."
+        },
+        "workDayEndMin": {
+          "type": "integer",
+          "description": "Auto-scheduler window end in minutes from midnight."
+        },
+        "bufferMin": {
+          "type": "integer",
+          "description": "Transition buffer in minutes between scheduled blocks."
+        },
+        "weatherCity": {
+          "type": "string",
+          "description": "Display name of the weather location."
+        },
+        "weatherLat": {
+          "type": "number",
+          "description": "Latitude for Open-Meteo forecast queries."
+        },
+        "weatherLon": {
+          "type": "number",
+          "description": "Longitude for Open-Meteo forecast queries."
+        },
+        "useFahrenheit": {
+          "type": "boolean",
+          "description": "Whether temperatures display in Fahrenheit."
+        },
+        "useDynamicColor": {
+          "type": "boolean",
+          "description": "Whether Material You dynamic wallpaper color is enabled."
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["SYSTEM", "LIGHT", "DARK"],
+          "description": "Light/dark theme preference."
+        },
+        "weekParityMode": {
+          "type": "string",
+          "enum": ["A", "B"],
+          "description": "Current A/B timetable week parity."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "gradingScale",
+        "activeSemester",
+        "workDayStartMin",
+        "workDayEndMin",
+        "bufferMin",
+        "weatherCity",
+        "weatherLat",
+        "weatherLon",
+        "useFahrenheit",
+        "useDynamicColor",
+        "themeMode",
+        "weekParityMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CalendarEvent": {
+      "title": "CalendarEvent",
+      "description": "Fixed calendar commitment, exam, study block, or deadline.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Event title." },
+        "notes": { "type": "string", "description": "Optional event notes." },
+        "location": { "type": "string", "description": "Optional room or place." },
+        "dateEpochDay": { "type": "integer", "description": "Local date as epoch day." },
+        "startMin": { "type": "integer", "description": "Start time in minutes from midnight." },
+        "endMin": { "type": "integer", "description": "End time in minutes from midnight." },
+        "eventType": {
+          "type": "string",
+          "enum": ["PERSONAL", "EXAM", "STUDY", "DEADLINE"],
+          "description": "Event category."
+        },
+        "subjectId": { "type": "string", "description": "Optional linked subject document ID." },
+        "colorIndex": { "type": "integer", "description": "Semantic accent color index (0..7)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["title", "dateEpochDay", "startMin", "endMin", "eventType", "colorIndex", "createdAt", "updatedAt"]
+    },
+    "TaskItem": {
+      "title": "TaskItem",
+      "description": "Actionable task optionally auto-scheduled onto the calendar.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Task title." },
+        "notes": { "type": "string", "description": "Optional task description." },
+        "priority": {
+          "type": "string",
+          "enum": ["URGENT", "HIGH", "MEDIUM", "LOW"],
+          "description": "Scheduling priority."
+        },
+        "durationMin": { "type": "integer", "description": "Estimated duration in minutes." },
+        "dueEpochDay": { "type": "integer", "description": "Optional deadline date as epoch day." },
+        "subjectId": { "type": "string", "description": "Optional linked subject document ID." },
+        "autoSchedule": { "type": "boolean", "description": "Whether the smart engine places this task." },
+        "pinned": { "type": "boolean", "description": "Locks scheduled slot during re-optimization." },
+        "completed": { "type": "boolean", "description": "Completion flag." },
+        "scheduledDateEpochDay": { "type": "integer", "description": "Assigned calendar date epoch day." },
+        "scheduledStartMin": { "type": "integer", "description": "Assigned calendar start minute." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["title", "priority", "durationMin", "autoSchedule", "pinned", "completed", "createdAt", "updatedAt"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Academic course with weighted grade categories and target average.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Subject name." },
+        "semester": { "type": "string", "description": "Semester label." },
+        "teacher": { "type": "string", "description": "Optional teacher or professor." },
+        "room": { "type": "string", "description": "Optional default room." },
+        "colorIndex": { "type": "integer", "description": "Palette index (0..7)." },
+        "creditWeight": { "type": "number", "description": "Weight in overall average calculation." },
+        "targetGrade": { "type": "number", "description": "Target grade in active scale." },
+        "writtenWeight": { "type": "integer", "description": "Written/exam category weight percentage." },
+        "oralWeight": { "type": "integer", "description": "Oral/participation category weight percentage." },
+        "homeworkWeight": { "type": "integer", "description": "Homework/project category weight percentage." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "name",
+        "semester",
+        "colorIndex",
+        "creditWeight",
+        "targetGrade",
+        "writtenWeight",
+        "oralWeight",
+        "homeworkWeight",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GradeEntry": {
+      "title": "GradeEntry",
+      "description": "Individual assessment score belonging to a subject.",
+      "type": "object",
+      "properties": {
+        "subjectId": { "type": "string", "description": "Parent subject document ID." },
+        "title": { "type": "string", "description": "Assessment name." },
+        "category": {
+          "type": "string",
+          "enum": ["WRITTEN", "ORAL", "HOMEWORK"],
+          "description": "Weighted grade category."
+        },
+        "score": { "type": "number", "description": "Numeric score in active grading scale." },
+        "entryWeight": { "type": "number", "description": "Relative multiplier within its category." },
+        "dateEpochDay": { "type": "integer", "description": "Assessment date as epoch day." },
+        "notes": { "type": "string", "description": "Optional note." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["subjectId", "title", "category", "score", "entryWeight", "dateEpochDay", "createdAt", "updatedAt"]
+    },
+    "ClassSlot": {
+      "title": "ClassSlot",
+      "description": "Recurring weekly timetable slot belonging to a subject.",
+      "type": "object",
+      "properties": {
+        "subjectId": { "type": "string", "description": "Parent subject document ID." },
+        "dayOfWeek": { "type": "integer", "description": "ISO day of week (1=Mon .. 6=Sat)." },
+        "startMin": { "type": "integer", "description": "Start time in minutes from midnight." },
+        "endMin": { "type": "integer", "description": "End time in minutes from midnight." },
+        "room": { "type": "string", "description": "Optional room label." },
+        "weekParity": {
+          "type": "string",
+          "enum": ["ALL", "A", "B"],
+          "description": "Whether slot occurs every week or only Week A / B."
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["subjectId", "dayOfWeek", "startMin", "endMin", "weekParity", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/settings/{settingsId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User preferences document (preferences)."
+    },
+    "/users/{userId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/CalendarEvent" },
+      "description": "User fixed calendar events, exams, and study blocks."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/TaskItem" },
+      "description": "User actionable tasks with smart auto-schedule slot metadata."
+    },
+    "/users/{userId}/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "User academic subjects and weighted grading rules."
+    },
+    "/users/{userId}/grades/{gradeId}": {
+      "schema": { "$ref": "#/entities/GradeEntry" },
+      "description": "User assessment grades linked to subjects."
+    },
+    "/users/{userId}/classSlots/{slotId}": {
+      "schema": { "$ref": "#/entities/ClassSlot" },
+      "description": "User recurring weekly class timetable slots."
+    }
+  }
+}
