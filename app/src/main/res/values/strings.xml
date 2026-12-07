@@ -24,4 +24,15 @@
     <string name="cd_previous_week">Previous week</string>
     <string name="cd_next_week">Next week</string>
     <string name="cd_pin_task">Pin or unpin scheduled slot</string>
+    <string name="action_ai_coach">Gemini Coach</string>
+    <string name="cd_ai_coach">Open Gemini daily and study coach</string>
+    <string name="cd_send_prompt">Send message</string>
+    <string name="calories_sheet_title">Nutrition &amp; Calories</string>
+    <string name="cd_reset_calories">Reset today\'s calories</string>
+    <string name="cd_refresh_feeds">Refresh news and NBA feeds</string>
+    <string name="cd_voice_schedule">Speak schedule sentence</string>
+    <string name="cd_scan_barcode">Scan product barcode with camera</string>
+    <string name="cd_delete_meal">Delete logged meal</string>
+    <string name="cd_save_preset">Save as quick-add meal</string>
+    <string name="smart_schedule_hint">e.g. Tomorrow 4pm Gym, then 45m Math study</string>
 </resources>

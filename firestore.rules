@@ -59,6 +59,9 @@ service cloud.firestore {
              data.useDynamicColor is bool &&
              data.themeMode in ['SYSTEM', 'LIGHT', 'DARK'] &&
              data.weekParityMode in ['A', 'B'] &&
+             isOptionalIntRange(data, 'dailyCaloriesConsumed', 0, 25000) &&
+             isOptionalIntRange(data, 'dailyCaloriesGoal', 500, 15000) &&
+             isOptionalIntRange(data, 'caloriesDateEpochDay', 0, 100000) &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
     }
@@ -158,6 +161,7 @@ service cloud.firestore {
                            'gradingScale', 'activeSemester', 'workDayStartMin', 'workDayEndMin',
                            'bufferMin', 'weatherCity', 'weatherLat', 'weatherLon',
                            'useFahrenheit', 'useDynamicColor', 'themeMode', 'weekParityMode',
+                           'dailyCaloriesConsumed', 'dailyCaloriesGoal', 'caloriesDateEpochDay',
                            'createdAt', 'updatedAt'
                          ]) &&
                          isValidUserSettings(incoming());
@@ -169,6 +173,7 @@ service cloud.firestore {
                            'gradingScale', 'activeSemester', 'workDayStartMin', 'workDayEndMin',
                            'bufferMin', 'weatherCity', 'weatherLat', 'weatherLon',
                            'useFahrenheit', 'useDynamicColor', 'themeMode', 'weekParityMode',
+                           'dailyCaloriesConsumed', 'dailyCaloriesGoal', 'caloriesDateEpochDay',
                            'updatedAt'
                          ]);
         allow delete: if isOwner(userId) && isValidId(settingsId);

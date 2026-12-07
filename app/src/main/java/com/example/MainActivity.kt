@@ -64,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.ai.configureAppCheck
 import com.example.auth.performSignOut
 import com.example.data.firestore.HubRepository
 import com.example.data.model.CalendarEvent
@@ -71,12 +72,17 @@ import com.example.data.model.DateUtils
 import com.example.data.model.Subject
 import com.example.data.model.TaskItem
 import com.example.data.model.UiState
+import com.example.data.nutrition.NutritionRepository
 import com.example.data.weather.WeatherRepository
 import com.example.ui.MainHubViewModel
+import com.example.ui.components.AiCoachSheet
 import com.example.ui.components.CitySearchDialog
 import com.example.ui.components.ClassSlotEditorSheet
 import com.example.ui.components.EventEditorSheet
+import com.example.ui.components.FeedTab
 import com.example.ui.components.GradeEditorSheet
+import com.example.ui.components.LiveFeedsSheet
+import com.example.ui.components.NutritionDetailSheet
 import com.example.ui.components.QuickAddPickerSheet
 import com.example.ui.components.SettingsSheet
 import com.example.ui.components.SubjectEditorSheet
@@ -116,11 +122,15 @@ private sealed interface ActiveModal {
     data object ClassSlotEditor : ActiveModal
     data object Settings : ActiveModal
     data object CitySearch : ActiveModal
+    data object AiCoach : ActiveModal
+    data object CalorieTracker : ActiveModal
+    data class LiveFeeds(val initialTab: FeedTab = FeedTab.NEWS) : ActiveModal
 }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
         enableEdgeToEdge()
         setContent {
             AppRoot()
@@ -156,6 +166,7 @@ private fun AppRoot() {
                         MainHubViewModel(
                             repository = HubRepository(context),
                             weatherRepository = WeatherRepository(context),
+                            nutritionRepository = NutritionRepository(context, uid),
                         )
                     }
                 },
@@ -189,6 +200,11 @@ private fun AuthenticatedHubShell(
     val weatherState by viewModel.weatherState.collectAsStateWithLifecycle()
     val cityResults by viewModel.cityResults.collectAsStateWithLifecycle()
     val isSearchingCity by viewModel.isSearchingCity.collectAsStateWithLifecycle()
+    val aiCoachState by viewModel.aiCoachState.collectAsStateWithLifecycle()
+    val feedsState by viewModel.feedsState.collectAsStateWithLifecycle()
+    val isLoadingFeeds by viewModel.isLoadingFeeds.collectAsStateWithLifecycle()
+    val nutritionState by viewModel.nutritionState.collectAsStateWithLifecycle()
+    val isParsingSmartSchedule by viewModel.isParsingSmartSchedule.collectAsStateWithLifecycle()
 
     var currentTab by remember { mutableStateOf(HubTab.TODAY) }
     var activeModal by remember { mutableStateOf<ActiveModal?>(null) }
@@ -354,7 +370,20 @@ private fun AuthenticatedHubShell(
                                         snapshot = snap,
                                         userFirstName = firstName,
                                         weatherState = weatherState,
+                                        feedsState = feedsState,
+                                        isLoadingFeeds = isLoadingFeeds,
+                                        liveConsumedCalories = nutritionState.totals.caloriesKcal.toInt().let { roomVal ->
+                                            if (nutritionState.todayMeals.isNotEmpty()) roomVal
+                                            else snap.settings.consumedCaloriesFor(DateUtils.todayEpochDay())
+                                        },
+                                        liveCalorieGoal = nutritionState.goals.caloriesKcal.toInt().coerceIn(500, 15000),
+                                        isParsingSmartSchedule = isParsingSmartSchedule,
+                                        onSmartScheduleSentence = viewModel::smartScheduleFromSentence,
                                         onOpenSettings = { activeModal = ActiveModal.Settings },
+                                        onOpenAiCoach = { activeModal = ActiveModal.AiCoach },
+                                        onOpenCalories = { activeModal = ActiveModal.CalorieTracker },
+                                        onOpenFeeds = { tab -> activeModal = ActiveModal.LiveFeeds(tab) },
+                                        onRefreshFeeds = viewModel::refreshFeeds,
                                         onRefreshWeather = viewModel::refreshWeather,
                                         onOpenCityPicker = { activeModal = ActiveModal.CitySearch },
                                         onUseLocation = viewModel::useApproximateLocation,
@@ -420,6 +449,8 @@ private fun AuthenticatedHubShell(
                                         onPickEvent = { activeModal = ActiveModal.EventEditor() },
                                         onPickGrade = { activeModal = ActiveModal.GradeEditor() },
                                         onPickSubject = { activeModal = ActiveModal.SubjectEditor() },
+                                        onPickCalories = { activeModal = ActiveModal.CalorieTracker },
+                                        onPickAiCoach = { activeModal = ActiveModal.AiCoach },
                                     )
                                     is ActiveModal.TaskEditor -> TaskEditorSheet(
                                         initialTask = modal.task,
@@ -472,6 +503,36 @@ private fun AuthenticatedHubShell(
                                         isSearching = isSearchingCity,
                                         onSearch = viewModel::searchCities,
                                         onSelect = viewModel::selectWeatherCity,
+                                        onDismiss = { activeModal = null },
+                                    )
+                                    ActiveModal.AiCoach -> AiCoachSheet(
+                                        state = aiCoachState,
+                                        onSendPrompt = viewModel::sendCoachPrompt,
+                                        onGeneratePlan = viewModel::generateTaskPlan,
+                                        onAcceptTask = viewModel::acceptSuggestedTask,
+                                        onAcceptAllTasks = viewModel::acceptAllSuggestedTasks,
+                                        onClear = viewModel::clearCoachSession,
+                                        onDismiss = { activeModal = null },
+                                    )
+                                    ActiveModal.CalorieTracker -> NutritionDetailSheet(
+                                        state = nutritionState,
+                                        onLookupBarcode = viewModel::lookupBarcode,
+                                        onSearchFood = viewModel::searchFood,
+                                        onSelectProduct = viewModel::selectOffProduct,
+                                        onLogProduct = viewModel::logOffProduct,
+                                        onLogManualMeal = viewModel::logManualMeal,
+                                        onLogPreset = viewModel::logPresetMeal,
+                                        onSaveMealAsBreakfast = viewModel::saveMealAsDefaultBreakfast,
+                                        onDeleteMeal = viewModel::deleteMeal,
+                                        onDeletePreset = viewModel::deletePreset,
+                                        onCalculateGoalsWithGemini = viewModel::calculateNutritionGoalsWithGemini,
+                                        onDismiss = { activeModal = null },
+                                    )
+                                    is ActiveModal.LiveFeeds -> LiveFeedsSheet(
+                                        initialTab = modal.initialTab,
+                                        feeds = feedsState,
+                                        isLoading = isLoadingFeeds,
+                                        onRefresh = viewModel::refreshFeeds,
                                         onDismiss = { activeModal = null },
                                     )
                                 }

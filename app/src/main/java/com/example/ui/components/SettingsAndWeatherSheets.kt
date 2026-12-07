@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Search
@@ -68,6 +69,8 @@ fun QuickAddPickerSheet(
     onPickEvent: () -> Unit,
     onPickGrade: () -> Unit,
     onPickSubject: () -> Unit,
+    onPickCalories: () -> Unit,
+    onPickAiCoach: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -110,6 +113,20 @@ fun QuickAddPickerSheet(
                     onClick = { onDismiss(); onPickSubject() },
                 )
             }
+            QuickAddOptionRow(
+                icon = Icons.Rounded.LocalFireDepartment,
+                title = "Log daily calories",
+                subtitle = "Update eaten kcal or adjust your daily goal",
+                tag = "quick_add_calories",
+                onClick = { onDismiss(); onPickCalories() },
+            )
+            QuickAddOptionRow(
+                icon = Icons.Rounded.AutoAwesome,
+                title = "Plan with Gemini Coach",
+                subtitle = "Turn a study goal into auto-scheduled tasks or get a day brief",
+                tag = "quick_add_ai_coach",
+                onClick = { onDismiss(); onPickAiCoach() },
+            )
         }
     }
 }

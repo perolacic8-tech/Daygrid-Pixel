@@ -106,12 +106,18 @@ data class UserSettings(
     val useDynamicColor: Boolean = true,
     val themeMode: String = ThemeMode.SYSTEM.name,
     val weekParityMode: String = WeekParity.A.name,
+    val dailyCaloriesConsumed: Long = 0L,
+    val dailyCaloriesGoal: Long = 2200L,
+    val caloriesDateEpochDay: Long? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 ) {
     val scaleEnum: GradingScale get() = GradingScale.safeValueOf(gradingScale)
     val themeEnum: ThemeMode get() = ThemeMode.safeValueOf(themeMode)
     val activeParityEnum: WeekParity get() = if (weekParityMode == "B") WeekParity.B else WeekParity.A
+
+    fun consumedCaloriesFor(epochDay: Long): Int =
+        if (caloriesDateEpochDay == epochDay) dailyCaloriesConsumed.toInt().coerceAtLeast(0) else 0
 }
 
 @Keep

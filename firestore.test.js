@@ -112,11 +112,30 @@ test("Settings: owner creates and updates preferences; rejects invalid hours or 
     })
   );
 
-  // Partial update succeeds
+  // Partial update succeeds (including daily calories)
   await assertSucceeds(
     prefsRef.update({
       gradingScale: "DE_ABITUR_15",
       bufferMin: 15,
+      dailyCaloriesConsumed: 1450,
+      dailyCaloriesGoal: 2400,
+      caloriesDateEpochDay: 20794,
+      updatedAt: pastDate(1000),
+    })
+  );
+
+  // Out-of-range calorie goal rejected
+  await assertFails(
+    prefsRef.update({
+      dailyCaloriesGoal: 100,
+      updatedAt: pastDate(1000),
+    })
+  );
+
+  // Negative calories rejected
+  await assertFails(
+    prefsRef.update({
+      dailyCaloriesConsumed: -50,
       updatedAt: pastDate(1000),
     })
   );

@@ -56,6 +56,18 @@
           "enum": ["A", "B"],
           "description": "Current A/B timetable week parity."
         },
+        "dailyCaloriesConsumed": {
+          "type": "integer",
+          "description": "Optional kcal logged for caloriesDateEpochDay (0..25000)."
+        },
+        "dailyCaloriesGoal": {
+          "type": "integer",
+          "description": "Optional daily kcal target (500..15000)."
+        },
+        "caloriesDateEpochDay": {
+          "type": "integer",
+          "description": "Optional local epoch day for dailyCaloriesConsumed."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

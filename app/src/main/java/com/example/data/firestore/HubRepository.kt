@@ -135,9 +135,13 @@ class HubRepository(private val db: FirebaseFirestore) {
             val lat = settings.weatherLat.coerceIn(-90.0, 90.0)
             val lon = settings.weatherLon.coerceIn(-180.0, 180.0)
 
+            val calConsumed = settings.dailyCaloriesConsumed.coerceIn(0L, 25000L)
+            val calGoal = settings.dailyCaloriesGoal.coerceIn(500L, 15000L)
+            val calDay = settings.caloriesDateEpochDay?.coerceIn(0L, 100000L)
+
             val existing = ref.get().await()
             if (existing.exists()) {
-                val updateMap = mapOf<String, Any>(
+                val updateMap = mutableMapOf<String, Any>(
                     "gradingScale" to settings.scaleEnum.name,
                     "activeSemester" to semester,
                     "workDayStartMin" to startMin,
@@ -150,11 +154,16 @@ class HubRepository(private val db: FirebaseFirestore) {
                     "useDynamicColor" to settings.useDynamicColor,
                     "themeMode" to settings.themeEnum.name,
                     "weekParityMode" to if (settings.weekParityMode == "B") "B" else "A",
+                    "dailyCaloriesConsumed" to calConsumed,
+                    "dailyCaloriesGoal" to calGoal,
                     "updatedAt" to FieldValue.serverTimestamp(),
                 )
+                if (calDay != null) {
+                    updateMap["caloriesDateEpochDay"] = calDay
+                }
                 ref.update(updateMap).await()
             } else {
-                val createMap = mapOf<String, Any>(
+                val createMap = mutableMapOf<String, Any>(
                     "gradingScale" to settings.scaleEnum.name,
                     "activeSemester" to semester,
                     "workDayStartMin" to startMin,
@@ -167,9 +176,14 @@ class HubRepository(private val db: FirebaseFirestore) {
                     "useDynamicColor" to settings.useDynamicColor,
                     "themeMode" to settings.themeEnum.name,
                     "weekParityMode" to if (settings.weekParityMode == "B") "B" else "A",
+                    "dailyCaloriesConsumed" to calConsumed,
+                    "dailyCaloriesGoal" to calGoal,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp(),
                 )
+                if (calDay != null) {
+                    createMap["caloriesDateEpochDay"] = calDay
+                }
                 ref.set(createMap).await()
             }
             Result.success(Unit)
