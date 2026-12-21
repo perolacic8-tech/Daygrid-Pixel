@@ -3,8 +3,9 @@
 const CACHE_MS = 60000;
 let cache = null;
 
-const compact = (date) =>
-  `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
+// ESPN sorts games by the date in New York and only answers for one date at a time.
+export const gameDate = (time) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(time).replaceAll('-', '');
 
 export function readGames(json) {
   return (json.events ?? []).map((event) => {
@@ -22,15 +23,21 @@ export function readGames(json) {
   });
 }
 
-// Games run through the European night, so yesterday, today and tomorrow are loaded together.
-export async function fetchNba() {
-  if (cache && Date.now() - cache.at < CACHE_MS) return cache.games;
-  const day = (offset) => compact(new Date(Date.now() + offset * 86400000));
+async function gamesOn(date) {
   const response = await fetch(
-    `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=${day(-1)}-${day(1)}&limit=60`,
+    `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=${date}`,
     { signal: AbortSignal.timeout(10000) },
   );
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  cache = { at: Date.now(), games: readGames(await response.json()) };
+  return readGames(await response.json());
+}
+
+// Yesterday, today and tomorrow. One failed day does not hide the other two.
+export async function fetchNba() {
+  if (cache && Date.now() - cache.at < CACHE_MS) return cache.games;
+  const days = await Promise.allSettled([-1, 0, 1].map((offset) => gamesOn(gameDate(Date.now() + offset * 86400000))));
+  const loaded = days.filter((d) => d.status === 'fulfilled');
+  if (!loaded.length) throw days[0].reason;
+  cache = { at: Date.now(), games: loaded.flatMap((d) => d.value) };
   return cache.games;
 }

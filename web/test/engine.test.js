@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as D from '../js/dates.js';
 import * as F from '../js/food.js';
 import * as G from '../js/grades.js';
+import { readGames, gameDate } from '../js/live.js';
 import { readSentence } from '../js/sentence.js';
 
 const MON = 20808; // Monday, 21 December 2026
@@ -127,4 +128,15 @@ test('reads food', () => {
   assert.deepEqual(list('Ich habe 2 Eier und einen Apfel gegessen'), [['meal', 'Egg, 120 g', 172], ['meal', 'Apple, 150 g', 81]]);
   assert.deepEqual(list('Döner 700 kcal'), [['meal', 'Döner', 700]]);
   assert.deepEqual(list('ate a zorbfruit'), [['unknown-meal', 'zorbfruit', undefined]]);
+});
+
+test('reads a game from ESPN and uses the New York date', () => {
+  const team = (homeAway, abbreviation, score) => ({ homeAway, score, team: { abbreviation, shortDisplayName: abbreviation, color: 'nonsense' } });
+  const [game] = readGames({ events: [{
+    id: '1', date: '2026-12-20T20:00Z', status: { type: { state: 'post', shortDetail: 'Final' } },
+    competitions: [{ competitors: [team('home', 'BKN', '101'), team('away', 'WSH', '99')] }],
+  }] });
+  assert.deepEqual([game.home.short, game.home.score, game.away.score, game.home.color], ['BKN', 101, 99, '#7c5cf0']);
+  assert.deepEqual(readGames({}), []);
+  assert.equal(gameDate(Date.parse('2026-12-22T03:00Z')), '20261221');
 });
