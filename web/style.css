@@ -64,6 +64,7 @@ main { margin-left: calc(var(--side) + 18px); padding: 34px clamp(16px, 2.6vw, 4
 .board { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .board.even, .board:has(.verdict) { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
 .board.grades { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.stack { display: grid; gap: 18px; align-content: start; }
 .side { display: grid; gap: 18px; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .bar > span { display: flex; gap: 8px; }

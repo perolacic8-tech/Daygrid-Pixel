@@ -23,8 +23,8 @@ export const nav = (page) => `
     <li><a href="#${key}" ${key === page ? 'aria-current="page"' : ''}>${icon(key)}<span>${label}</span></a></li>`).join('')}
   </ul>`;
 
-const sampleNote = (data) => data.sample ? `
-  <aside class="note"><p>These are sample entries, so you can look around.</p>${button('start-empty', 'Start with my own', { cls: 'small' })}</aside>` : '';
+const sampleNote = (data, sync) => data.sample ? `
+  <aside class="note"><p>${sync === 'connecting' ? 'Looking for your own entries. Until then you see sample entries.' : 'These are sample entries, so you can look around. What you add to them is not kept.'}</p>${button('start-empty', 'Start with my own', { cls: 'small' })}</aside>` : '';
 
 const dayStrip = (selected, today, marked) => {
   const monday = D.mondayOf(selected);
@@ -141,12 +141,12 @@ function comingUp(now, data) {
     : '<p class="empty">None in the next two weeks.</p>'}</section>`;
 }
 
-export function today({ data, now, ui, ai }) {
+export function today({ data, now, ui, ai, sync }) {
   return `
   <header class="top"><div><p>${D.formatDay(now.day, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
     <h1>${greeting(now.min)}, ${esc(data.settings.name || 'sir')}</h1></div>${averageRing(data)}</header>
   ${bar(ui, ai)}
-  ${sampleNote(data)}
+  ${sampleNote(data, sync)}
   <div class="board">
     <section class="card plan">${dayStrip(ui.day, now.day, (day) => data.plan.some((p) => p.day === day))}${nextUp(now, data)}
       <div class="bar"><h2>${ui.day === now.day ? 'Your day' : cap(D.relativeDay(ui.day, now.day))}</h2><span>
@@ -182,7 +182,7 @@ export const foodResults = (query) => {
   }).join('')}<li>${button('add-meal', `<b>${found.length ? 'Something else' : 'Not in the list yet'}</b><span>Enter the values yourself</span>`, { id: query })}</li>`;
 };
 
-export function food({ data, now, ui }) {
+export function food({ data, now, ui, sync }) {
   const s = data.settings;
   const day = Math.min(ui.day, now.day);
   const meals = data.meals.filter((m) => m.day === day);
@@ -200,7 +200,7 @@ export function food({ data, now, ui }) {
   const dayName = day === now.day ? 'Today' : cap(D.relativeDay(day, now.day));
   return `<header class="top"><div><h1>Food</h1><p>Your body needs about ${num(s.need)} kcal a day</p></div>
     ${button('need', s.body ? 'Change what I need' : 'Work out what I need', { cls: s.body ? 'small' : 'btn pale' })}</header>
-  ${sampleNote(data)}
+  ${sampleNote(data, sync)}
   <div class="board">
     <section class="card verdict"><h2>${dayName}</h2>
       <p class="figure"><b>${meals.length ? num(Math.abs(gap)) : num(s.need)}</b> kcal ${!meals.length ? 'to go, nothing logged yet' : gap >= 0 ? (day === now.day ? 'below what you need so far' : 'deficit') : 'more than you need'}</p>
@@ -268,7 +268,7 @@ function subjectPanel(subject, data, ui) {
   </section>`;
 }
 
-export function grades({ data, ui }) {
+export function grades({ data, ui, sync }) {
   const { terms, term } = data.settings;
   const all = G.overall(data.subjects, data.grades, terms);
   const now = G.overall(data.subjects, data.grades, [term]);
@@ -276,7 +276,7 @@ export function grades({ data, ui }) {
   const subject = data.subjects.find((s) => s.id === ui.subjectId);
   return `<header class="top"><div><h1>Grades</h1><p>${all.average == null ? 'Points from 0 to 15, counted the way you want' :
     `${one(all.average)} points across all half-years${grade ? `, which equals a ${grade.toFixed(1)}` : ''}`}</p></div>${averageRing(data)}</header>
-  ${sampleNote(data)}
+  ${sampleNote(data, sync)}
   <div class="bar terms"><div class="seg" role="group" aria-label="Half-year">${terms.map((t) => button('pick-term', esc(t), { id: t, extra: `aria-pressed="${t === term}"` })).join('')}</div>
     ${button('add-subject', `${icon('plus')} Subject`, { cls: 'small' })}</div>
   ${data.subjects.length ? `<div class="board grades"><div>
@@ -320,7 +320,7 @@ function teamCard(team, games) {
   </section>`;
 }
 
-export function nba({ data, ui, nba: feed }) {
+export function nba({ data, ui, nba: feed, sync }) {
   const picked = data.settings.teams.map(teamById).filter(Boolean);
   const picking = ui.picking || !picked.length;
   const ready = feed.state === 'ready' ? picked.filter((t) => feed.teams[t.id]) : [];
@@ -334,11 +334,19 @@ export function nba({ data, ui, nba: feed }) {
 
 /* ---------- Me ---------- */
 
-export function me({ data, ui, canSave }) {
+const SYNC = {
+  on: 'Everything you enter is on all your devices where you open Daygrid with your Claude account. Nobody else can see it.',
+  connecting: 'Connecting to your other devices.',
+  waiting: 'Your other devices cannot be reached right now. Your entries are saved here and follow as soon as it works again.',
+  failed: 'Sharing with your other devices has stopped. Your entries are saved here. Open Daygrid again, and make a backup if this stays.',
+  off: 'Everything you enter is saved in this browser, on this device only. Use a backup to take it to another one.',
+};
+
+export function me({ data, ui, canSave, sync, install }) {
   const s = data.settings;
   const field = (name, label, value, attrs) => `<label>${label}<input id="set-${name}" name="${name}" value="${esc(value)}" ${attrs}></label>`;
   return `<header class="top"><div><h1>Me</h1><p>Your settings and your data</p></div></header>
-  ${sampleNote(data)}
+  ${sampleNote(data, sync)}
   <div class="board even"><form class="card form" data-form="settings"><h2>Settings</h2>
     ${field('name', 'How should Daygrid greet you?', s.name, 'maxlength="40" autocomplete="off" placeholder="sir"')}
     <div class="pair">${field('need', 'kcal your body needs a day', s.need, 'type="number" min="1200" max="8000" required')}${field('calorieGoal', 'kcal you want to eat a day', s.calorieGoal, 'type="number" min="1200" max="8000" required')}</div>
@@ -346,10 +354,13 @@ export function me({ data, ui, canSave }) {
     <div class="pair">${field('proteinGoal', 'Protein goal, g', s.proteinGoal, 'type="number" min="10" max="400" required')}${field('fiberGoal', 'Fiber goal, g', s.fiberGoal, 'type="number" min="5" max="100" required')}</div>
     <label>Your half-years, one per line<textarea id="set-terms" name="terms" rows="4" required>${esc(s.terms.join('\n'))}</textarea></label>
     <button class="btn pink">Save settings</button></form>
+  <div class="stack">${install ? `<section class="card form"><h2>Daygrid on this computer</h2>
+    <p>${install === 'installed' ? 'Daygrid is installed as an app on this computer.' : 'Install Daygrid as an app with its own window and icon.'}</p>
+    ${button('install', install === 'installed' ? 'Open the app' : 'Install Daygrid', { cls: 'btn pink' })}</section>` : ''}
   <section class="card form"><h2>Your data</h2>
-    <p>${canSave ? 'Everything you enter is saved in this browser, on this device only. Use a backup to take it to another one.' : 'This browser does not allow saving, so your entries disappear when you close the page.'}</p>
+    <p>${data.sample && sync !== 'off' ? 'Once you start with your own entries, they appear on all your devices.' : canSave || sync === 'on' ? SYNC[sync] : 'This browser does not allow saving, so your entries disappear when you close the page.'}</p>
     ${button('backup', 'Make a backup', { cls: 'btn pale' })}
     ${ui.backup ? `<label>Your backup. Copy all of it and keep it safe<textarea id="backup-text" rows="5" readonly>${esc(ui.backup)}</textarea></label>` : ''}
     <form class="form" data-form="restore"><label>Load a backup by pasting it here<textarea id="restore-text" name="text" rows="3" required></textarea></label><button class="small">Load backup</button></form>
-    ${button('start-empty', 'Delete everything', { cls: 'small danger' })}</section></div>`;
+    ${button('start-empty', 'Delete everything', { cls: 'small danger' })}</section></div></div>`;
 }

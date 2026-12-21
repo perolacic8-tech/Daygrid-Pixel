@@ -7,6 +7,8 @@ import { readSentence } from './sentence.js';
 import { fetchNba } from './live.js';
 import { openForm, ask } from './forms.js';
 import { aiReady, hasAi, sortWithAi } from './ai.js';
+import { startSync, syncState } from './sync.js';
+import { installState, startInstall, installApp } from './install.js';
 
 const $ = (id) => document.getElementById(id);
 const main = $('main');
@@ -44,7 +46,7 @@ function render() {
     .map((e) => [e.id, e.value]);
 
   $('nav').innerHTML = V.nav(page);
-  main.innerHTML = V[page]({ data, now: S.now(), ui, nba, ai: hasAi(), canSave: !S.savingFails() });
+  main.innerHTML = V[page]({ data, now: S.now(), ui, nba, ai: hasAi(), canSave: !S.savingFails(), sync: syncState(), install: installState() });
   document.title = page === 'today' ? 'Daygrid' : `${V.PAGES[page]} | Daygrid`;
   if (page === 'me') typed.forEach(([id, value]) => { if ($(id)) $(id).value = value; });
 
@@ -177,7 +179,7 @@ function needForm() {
         { name: 'weight', label: 'Weight, kg', type: 'number', value: b.weight, attrs: 'min="30" max="250" step="0.1" required' }],
       { name: 'activity', label: 'How active are you?', type: 'select', value: b.activity, options: Object.entries(ACTIVITY) },
     ],
-    html: '<p class="hint">This is an estimate and stays on this device. Your real need can be a few hundred kcal higher or lower.</p>',
+    html: '<p class="hint">This is an estimate, and only you can see it. Your real need can be a few hundred kcal higher or lower.</p>',
     submit: 'Work it out',
     save: (v) => {
       const body = { age: Number(v.age), height: Number(v.height), weight: Number(v.weight), sex: v.sex, activity: v.activity };
@@ -281,6 +283,7 @@ const actions = {
     S.update((d) => ({ settings: { ...d.settings, teams: d.settings.teams.includes(id) ? d.settings.teams.filter((t) => t !== id) : [...d.settings.teams, id] } }));
     loadNba();
   },
+  install: () => installApp((text) => toast(text, false)),
   'undo-bar': () => { ui.heard = {}; S.undo(); },
   reload: () => { nba = nba.state === 'ready' ? nba : { state: 'loading' }; render(); loadNba(); },
   undo: () => { S.undo(); $('toast').classList.remove('show'); },
@@ -300,7 +303,7 @@ const actions = {
       toast('Everything is empty now');
     };
     if (S.getData().sample) empty();
-    else ask({ title: 'Delete everything?', text: 'Your plans, food, grades and settings are removed from this device. Make a backup first if you may want them back.', yes: 'Delete everything', onYes: empty });
+    else ask({ title: 'Delete everything?', text: `Your plans, food, grades and settings are removed${syncState() === 'off' ? ' from this device' : ' from all your devices'}. Make a backup first if you may want them back.`, yes: 'Delete everything', onYes: empty });
   },
 };
 
@@ -310,7 +313,7 @@ function addSorted({ items, say }, trouble) {
   const today = S.now().day;
   const plan = items.filter((i) => i.kind === 'plan').map(({ kind, ...p }) => S.newPlan(p));
   const meals = items.filter((i) => i.kind === 'meal').map(({ kind, ...m }) => ({ id: S.newId(), ...m }));
-  const grades = items.filter((i) => i.kind === 'grade').map(({ kind, ...g }) => ({ id: S.newId(), term: settings.term, weight: 1, day: today, ...g }));
+  const grades = items.filter((i) => i.kind === 'grade' && subjects.some((s) => s.id === i.subjectId)).map(({ kind, ...g }) => ({ id: S.newId(), term: settings.term, weight: 1, day: today, ...g }));
   const unknown = items.find((i) => i.kind === 'unknown-meal');
   const texts = [
     ...meals.map((m) => ({ kind: 'meal', text: `${m.name}, ${m.estimated ? 'about ' : ''}${m.kcal} kcal` })),
@@ -450,6 +453,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) tick
 setInterval(() => { if (page === 'nba' && !document.hidden && !ui.picking) loadNba(); }, 120000);
 
 render();
+startSync(render);
+startInstall(render);
 aiReady.then((ready) => { if (ready && page === 'today') render(); });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch((error) => console.info('Offline use is not available here', error.message));

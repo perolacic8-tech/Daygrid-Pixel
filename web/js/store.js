@@ -1,6 +1,7 @@
-// Everything the person enters lives in this browser, under one key.
+// Everything the person enters lives in this browser, under one key. sync.js shares it between devices.
 import { toDay } from './dates.js';
 import { FOODS, portion } from './food.js';
+import { flatten, merge, unflatten } from './merge.js';
 
 const KEY = 'daygrid';
 const UNDO_LIMIT = 20;
@@ -113,12 +114,22 @@ function commit(next) {
 }
 
 export function update(change) {
-  history.push(data);
+  const before = data;
+  const after = { ...data, ...change(data) };
+  history.push({ before, after });
   if (history.length > UNDO_LIMIT) history.shift();
-  commit({ ...data, ...change(data) });
+  commit(after);
 }
 export function undo() {
-  if (history.length) commit(history.pop());
+  if (!history.length) return;
+  const { before, after } = history.pop();
+  // Entries can have come from another device since then. Those stay, only the own change is taken back.
+  commit(data === after ? before : unflatten(data, merge(flatten(before), flatten(after), flatten(data))));
+}
+// Takes over entries from another device.
+export function adopt(next) {
+  if (data.sample !== next.sample) history.length = 0;
+  commit(next);
 }
 export const put = (list, item) =>
   update((d) => ({ [list]: d[list].some((x) => x.id === item.id) ? d[list].map((x) => (x.id === item.id ? item : x)) : [...d[list], item] }));
