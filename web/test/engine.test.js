@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import * as D from '../js/dates.js';
 import * as F from '../js/food.js';
 import * as G from '../js/grades.js';
-import { readGames, gameDate } from '../js/live.js';
+import { readGames, gameDate, pickGames, TEAMS } from '../js/live.js';
+import { buildPrompt, readAnswer } from '../js/ai.js';
 import { readSentence } from '../js/sentence.js';
 
 const MON = 20808; // Monday, 21 December 2026
@@ -130,13 +131,45 @@ test('reads food', () => {
   assert.deepEqual(list('ate a zorbfruit'), [['unknown-meal', 'zorbfruit', undefined]]);
 });
 
-test('reads a game from ESPN and uses the New York date', () => {
-  const team = (homeAway, abbreviation, score) => ({ homeAway, score, team: { abbreviation, shortDisplayName: abbreviation, color: 'nonsense' } });
-  const [game] = readGames({ events: [{
-    id: '1', date: '2026-12-20T20:00Z', status: { type: { state: 'post', shortDetail: 'Final' } },
-    competitions: [{ competitors: [team('home', 'BKN', '101'), team('away', 'WSH', '99')] }],
-  }] });
-  assert.deepEqual([game.home.short, game.home.score, game.away.score, game.home.color], ['BKN', 101, 99, '#7c5cf0']);
+test('reads games from the team page and from the scoreboard', () => {
+  const event = (id, date, state, score, record) => ({
+    id, date, status: { type: { state, shortDetail: 'Final' } },
+    competitions: [{ competitors: [['home', '17', 'BKN'], ['away', '27', 'WSH']].map(([homeAway, team, abbreviation]) => ({ homeAway, score, ...record, team: { id: team, abbreviation, displayName: abbreviation } })) }],
+  });
+  const games = readGames({ events: [
+    event('1', '2026-12-20T20:00Z', 'post', { value: 101 }, { record: [{ displayValue: '10-18' }] }),
+    event('2', '2026-12-18T20:00Z', 'post', '99', { records: [{ summary: '9-18' }] }),
+    event('3', '2026-12-23T20:00Z', 'pre'), event('4', '2026-12-01T20:00Z', 'pre'),
+  ] });
+  assert.deepEqual([games[0].home.score, games[0].home.record, games[1].away.score, games[1].away.record], [101, '10-18', 99, '9-18']);
+  const picked = pickGames(games, Date.parse('2026-12-21T22:00Z'));
+  assert.deepEqual([picked.results.map((x) => x.id), picked.next.map((x) => x.id)], [['1', '2'], ['3']]);
   assert.deepEqual(readGames({}), []);
   assert.equal(gameDate(Date.parse('2026-12-22T03:00Z')), '20261221');
+  assert.equal(new Set(TEAMS.map((x) => x.id)).size, 30);
+});
+
+test('the bar without AI: food with typing mistakes, amounts and grades', () => {
+  const subjects = [{ id: 'x', name: 'Mathe', parts: [{ id: 'w', name: 'Schriftlich' }, { id: 'o', name: 'M\u00fcndlich' }] }];
+  const bar = (s) => readSentence(s, { today: MON, subjects }).map((i) => [i.kind, i.name ?? i.title ?? '', i.kcal ?? i.points ?? null]);
+  assert.deepEqual(bar('chicken breist two'), [['meal', 'Chicken breast, 300 g', 474]]);
+  assert.deepEqual(bar('zwei Eier, 150g reis'), [['meal', 'Egg, 120 g', 172], ['meal', 'Rice, cooked, 150 g', 195]]);
+  assert.deepEqual(bar('buy milk'), [['plan', 'Buy milk', null]]);
+  assert.deepEqual(readSentence('Mathe 12 Punkte m\u00fcndlich', { today: MON, subjects }).map((i) => [i.kind, i.partId, i.points]), [['grade', 'o', 12]]);
+  for (const s of ['Mathe lernen', 'kochen', 'Training', 'Gym', 'Friseur', 'Party']) assert.equal(bar(s)[0][0], 'plan', s);
+});
+
+test('answers from Claude are checked before they are used', () => {
+  const context = { now: { day: MON, min: 600 }, subjects: [{ id: 'x', name: 'Mathe', parts: [{ id: 'w', name: 'Written' }] }] };
+  const items = (...list) => readAnswer({ items: list }, context).items;
+  assert.deepEqual(items({ type: 'meal', food: 'chicken breast', name: 'x', grams: 300, kcal: 1 })[0].kcal, 474);
+  assert.deepEqual(items({ type: 'meal', food: null, name: 'Raclette', grams: 400, kcal: 900.4, protein: '40', day: '2027-01-01' })[0],
+    { kind: 'meal', day: MON, name: 'Raclette, 400 g', kcal: 900, estimated: true, protein: 40, carbs: 0, fat: 0, fiber: 0 });
+  assert.deepEqual(items({ type: 'plan', title: 'Gym', day: '2026-12-22', start: '18:00' })[0],
+    { kind: 'plan', title: 'Gym', day: MON + 1, startMin: 1080, durationMin: 60, exam: false, due: false });
+  assert.equal(items({ type: 'plan', title: 'Gym', day: 'soon', start: '99:00' })[0].startMin, null);
+  assert.equal(items({ type: 'grade', subject: 'mathe', part: null, points: 12 })[0].partId, 'w');
+  assert.deepEqual(items({ type: 'grade', subject: 'mathe', points: 16 }, { type: 'grade', subject: 'Latin', points: 3 }, { type: 'hack' }, null), []);
+  assert.deepEqual(readAnswer(null, context), { items: [], say: '' });
+  assert.ok(buildPrompt('x"y', context).endsWith('"x\\"y"'));
 });

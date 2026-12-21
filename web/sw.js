@@ -1,8 +1,8 @@
 // Lets the installed app open without internet. Online, the newest version always wins.
-const CACHE = 'daygrid-1';
+const CACHE = 'daygrid-2';
 const FILES = [
   './', 'style.css', 'manifest.webmanifest', 'fonts/outfit.woff2', 'fonts/plus-jakarta-sans.woff2', 'icons/icon-192.png',
-  ...['app', 'dates', 'food', 'forms', 'grades', 'icons', 'live', 'sentence', 'store', 'views'].map((f) => `js/${f}.js`),
+  ...['ai', 'app', 'dates', 'food', 'forms', 'grades', 'icons', 'live', 'sentence', 'store', 'views'].map((f) => `js/${f}.js`),
 ];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(

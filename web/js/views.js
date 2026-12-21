@@ -2,6 +2,7 @@
 import * as D from './dates.js';
 import * as F from './food.js';
 import * as G from './grades.js';
+import { TEAMS, teamById } from './live.js';
 import { icon } from './icons.js';
 
 export const esc = (value) =>
@@ -64,7 +65,6 @@ function dayPlan(day, now, data) {
   ];
   if (day === now.day) {
     groups.push(['Still open from before', data.plan.filter((p) => p.day < day && p.startMin == null && !p.done), true]);
-    groups.push(['Coming up', data.plan.filter((p) => p.day > day && p.day <= day + 7 && (p.exam || p.due) && !p.done).sort((a, b) => a.day - b.day), true]);
   }
   const shown = groups.filter(([, list]) => list.length);
   if (!own.length) shown.unshift(null);
@@ -116,26 +116,43 @@ function averageRing(data) {
 }
 
 const greeting = (min) => (min < 300 ? 'Still up' : min < 720 ? 'Good morning' : min < 1080 ? 'Good afternoon' : 'Good evening');
-const EXAMPLES = ['Tomorrow 4pm gym, then 45 min maths', 'Ate 2 eggs and a banana', 'Essay by Friday'];
+const EXAMPLES = ['chicken breist two', 'morgen 18 uhr training', 'Mathe 12 Punkte'];
 
-export function today({ data, now, ui }) {
+const HEARD = { meal: ['food', 'Food'], plan: ['today', 'Today'], grade: ['grades', 'Grades'] };
+export function heard({ busy, items, say }) {
+  if (busy) return '<p>Sorting it for you</p>';
+  if (!items?.length) return say ? `<p>${esc(say)}</p>` : '';
+  return `<ul>${items.map((i) => `<li><a href="#${HEARD[i.kind][0]}">${HEARD[i.kind][1]}</a> ${esc(i.text)}</li>`).join('')}</ul>
+    ${say ? `<p>${esc(say)}</p>` : ''}${button('undo-bar', 'Undo', { cls: 'small' })}`;
+}
+
+const bar = (ui, ai) => `<section class="ask ${ui.heard.busy ? 'busy' : ''}">
+  <form data-form="tell"><span class="orb" aria-hidden="true"></span>
+    <input id="tell" name="text" autocomplete="off" maxlength="400" aria-label="Write what you ate, plan or got as a grade" placeholder="What did you eat, plan or get as a grade?" value="${esc(ui.tell)}" ${ui.heard.busy ? 'readonly' : ''}>
+    <button class="round" aria-label="Sort it" ${ui.heard.busy ? 'disabled' : ''}>${icon('send')}</button></form>
+  <div id="heard" class="heard" role="status">${heard(ui.heard)}</div>
+  ${ui.heard.busy || ui.heard.items || ui.heard.say ? '' : `<div class="chips">${EXAMPLES.map((e) => button('example', esc(e), { id: e })).join('')}${ai ? '<span>Sorted by Claude</span>' : ''}</div>`}
+</section>`;
+
+function comingUp(now, data) {
+  const list = data.plan.filter((p) => p.day > now.day && p.day <= now.day + 14 && (p.exam || p.due) && !p.done)
+    .sort((a, b) => a.day - b.day || byTime(a, b)).slice(0, 5);
+  return `<section class="card"><h2>Exams and deadlines</h2>${list.length ? `<ul class="rows">${list.map((p) => planRow(p, now, true)).join('')}</ul>`
+    : '<p class="empty">None in the next two weeks.</p>'}</section>`;
+}
+
+export function today({ data, now, ui, ai }) {
   return `
   <header class="top"><div><p>${D.formatDay(now.day, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
     <h1>${greeting(now.min)}, ${esc(data.settings.name || 'sir')}</h1></div>${averageRing(data)}</header>
+  ${bar(ui, ai)}
   ${sampleNote(data)}
   <div class="board">
     <section class="card plan">${dayStrip(ui.day, now.day, (day) => data.plan.some((p) => p.day === day))}${nextUp(now, data)}
       <div class="bar"><h2>${ui.day === now.day ? 'Your day' : cap(D.relativeDay(ui.day, now.day))}</h2><span>
         ${ui.day === now.day ? '' : button('pick-day', 'Back to today', { id: now.day, cls: 'small' })}${button('add-plan', `${icon('plus')} Add`, { cls: 'small' })}</span></div>
       ${dayPlan(ui.day, now, data)}</section>
-    <div class="side">
-      <section class="card tell"><div class="orb" aria-hidden="true"></div>
-        <div><h2>Tell me your day</h2><p>What you plan or what you ate, in English or German.</p></div>
-        <form data-form="tell"><input id="tell" name="text" autocomplete="off" maxlength="400" aria-label="Tell me your day" placeholder="Morgen 18 Uhr Training" value="${esc(ui.tell)}">
-          <button class="round" aria-label="Add">${icon('send')}</button></form>
-        <div class="chips">${EXAMPLES.map((e) => button('example', esc(e), { id: e })).join('')}</div></section>
-      ${rings(ui.day, now, data)}
-    </div>
+    <div class="side">${rings(ui.day, now, data)}${comingUp(now, data)}</div>
   </div>
   <div class="actions"><a class="btn pink" href="#food">${icon('food')} Log food</a><a class="btn pale" href="#grades">${icon('grades')} Add a grade</a></div>`;
 }
@@ -202,7 +219,7 @@ export function food({ data, now, ui }) {
     <ul id="food-results" class="results">${foodResults(ui.foodQuery)}</ul>
     ${seen.size ? `<h3>Again</h3><div class="chips">${[...seen.values()].slice(0, 8).map((m) => button('repeat-meal', esc(m.name), { id: m.id })).join('')}</div>` : ''}
     ${meals.length ? `<h3>${dayName}</h3><ul class="rows">${meals.map((m) => `<li class="row">
-      <button type="button" class="what" data-act="open-meal" data-id="${esc(m.id)}"><b>${esc(m.name)}</b><span>${m.protein ?? 0} g protein, ${m.carbs ?? 0} g carbs, ${m.fat ?? 0} g fat</span></button>
+      <button type="button" class="what" data-act="open-meal" data-id="${esc(m.id)}"><b>${esc(m.name)}</b><span>${m.estimated ? 'Estimated: ' : ''}${m.protein ?? 0} g protein, ${m.carbs ?? 0} g carbs, ${m.fat ?? 0} g fat</span></button>
       <span class="amount">${num(m.kcal)} kcal</span>${iconButton('remove-meal', 'close', `Remove ${m.name}`, { id: m.id })}</li>`).join('')}</ul>` : ''}
   </section>`;
 }
@@ -277,24 +294,42 @@ export function grades({ data, ui }) {
 
 /* ---------- NBA ---------- */
 
-function gameCard(g) {
-  const upcoming = g.state === 'pre';
-  const time = new Intl.DateTimeFormat('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(g.date);
-  const team = (t, other) => `<div class="team ${!upcoming && t.score > other.score ? 'ahead' : ''}"><i style="background:${t.color}">${esc(t.short)}</i>
-    <span><b>${esc(t.name)}</b>${t.record ? `<small>${esc(t.record)}</small>` : ''}</span>${upcoming ? '' : `<strong>${t.score}</strong>`}</div>`;
-  return `<li class="card game ${g.state}" style="--home:${g.home.color};--away:${g.away.color}"><p>${upcoming ? time : esc(g.detail)}</p>${team(g.away, g.home)}${team(g.home, g.away)}</li>`;
+const gameTime = (g) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(g.date));
+const gameDay = (g) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(g.date));
+const sides = (g, id) => (g.home.id === id ? [g.home, g.away, 'vs'] : [g.away, g.home, 'at']);
+
+function bigGame(g) {
+  const started = g.state !== 'pre';
+  const side = (t, other) => {
+    const { color, name } = teamById(t.id) ?? { color: '#7c5cf0', name: t.name };
+    return `<div class="team ${started && t.score > other.score ? 'ahead' : ''}"><i style="background:${color}">${esc(t.short)}</i><span><b>${esc(name)}</b>${t.record ? `<small>${esc(t.record)}</small>` : ''}</span>${started ? `<strong>${t.score}</strong>` : ''}</div>`;
+  };
+  return `<div class="big">${side(g.away, g.home)}${side(g.home, g.away)}</div>`;
 }
 
-export function nba({ nba: feed }) {
-  const games = feed.state === 'ready' ? feed.value : [];
-  const groups = [
-    ['Live now', games.filter((g) => g.state === 'in')],
-    ['Results', games.filter((g) => g.state === 'post').sort((a, b) => b.date - a.date)],
-    ['Next games', games.filter((g) => g.state === 'pre').sort((a, b) => a.date - b.date)],
-  ].filter(([, list]) => list.length);
-  return `<header class="top"><div><h1>NBA</h1><p>Yesterday, today and tomorrow, in your local time</p></div>${button('reload', 'Refresh', { cls: 'small' })}</header>
-  ${groups.map(([name, list]) => `<h2>${name}</h2><ul class="games">${list.map(gameCard).join('')}</ul>`).join('') ||
-    `<section class="card"><p class="empty">${feed.state === 'loading' ? 'Loading the scores.' : feed.state === 'error' ? `The scores could not be loaded here. You can <a href="https://www.espn.com/nba/scoreboard" target="_blank" rel="noopener noreferrer">see them on ESPN</a>.` : 'No games in these three days.'}</p></section>`}`;
+function teamCard(team, games) {
+  const { results, live, next } = games;
+  const main = live[0] ?? results[0] ?? next[0];
+  const title = live[0] ? `Live, ${esc(live[0].detail)}` : results[0] ? `Last game, ${gameDay(results[0])}` : 'Next game';
+  const form = results.map((g) => { const [own, other] = sides(g, team.id); return own.score > other.score; });
+  return `<section class="card game ${live[0] ? 'in' : ''}" style="--team:${team.color}">
+    <div class="bar"><h2>${esc(team.name)}</h2>${form.length ? `<span class="streak" role="img" aria-label="Last ${form.length} games, newest first: ${form.map((w) => (w ? 'won' : 'lost')).join(', ')}">${form.map((w) => `<i class="${w ? 'won' : ''}">${w ? 'W' : 'L'}</i>`).join('')}</span>` : ''}</div>
+    ${main ? `<p>${title}</p>${bigGame(main)}` : '<p class="empty">No games found.</p>'}
+    ${next.length ? `<h3>Next games</h3><ul class="fixtures">${next.map((g) => { const [, other, how] = sides(g, team.id); return `<li><time>${gameTime(g)}</time><b>${how} ${esc(other.name)}</b></li>`; }).join('')}</ul>` : ''}
+    ${results.length > 1 ? `<h3>Before that</h3><ul class="fixtures">${results.slice(live[0] ? 0 : 1).map((g) => { const [own, other, how] = sides(g, team.id); return `<li><time>${gameDay(g)}</time><b>${how} ${esc(other.name)}</b><span class="${own.score > other.score ? 'won' : ''}">${own.score}:${other.score}</span></li>`; }).join('')}</ul>` : ''}
+  </section>`;
+}
+
+export function nba({ data, ui, nba: feed }) {
+  const picked = data.settings.teams.map(teamById).filter(Boolean);
+  const picking = ui.picking || !picked.length;
+  const ready = feed.state === 'ready' ? picked.filter((t) => feed.teams[t.id]) : [];
+  return `<header class="top"><div><h1>NBA</h1><p>${picked.length ? `${feed.at && ready.length ? `As of ${gameTime({ date: feed.at })}. ` : ''}Times are your local time` : 'Pick the teams you want to follow'}</p></div>
+    ${picked.length ? button('pick-teams', picking ? 'Done' : 'Choose teams', { cls: picking ? 'btn pink' : 'small' }) : ''}</header>
+  ${picking ? `<section class="card"><h2>Your teams</h2><div class="teams">${TEAMS.map((t) => `
+      <button type="button" data-act="toggle-team" data-id="${t.id}" aria-pressed="${data.settings.teams.includes(t.id)}" style="--team:${t.color}"><i>${t.short}</i><b>${esc(t.name)}</b></button>`).join('')}</div></section>` : ''}
+  ${ready.length ? `<div class="games">${ready.map((t) => teamCard(t, feed.teams[t.id])).join('')}</div>`
+    : picked.length && !picking ? `<section class="card"><p class="empty">${feed.state === 'error' ? `The games could not be loaded. ${button('reload', 'Try again', { cls: 'link' })} or <a href="https://www.espn.com/nba/scoreboard" target="_blank" rel="noopener noreferrer">look on ESPN</a>.` : 'Loading the games.'}</p></section>` : ''}`;
 }
 
 /* ---------- Me ---------- */

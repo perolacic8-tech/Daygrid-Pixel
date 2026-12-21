@@ -118,6 +118,24 @@ export function findFoods(query, foods = FOODS) {
   return foods.map((food) => [score(food), food]).filter(([s]) => s).sort((a, b) => b[0] - a[0]).map(([, food]) => food);
 }
 
+// Counts single-letter mistakes between two words.
+function mistakes(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+export const closeEnough = (a, b) => a === b || (Math.min(a.length, b.length) > 3 && mistakes(a, b) <= (Math.min(a.length, b.length) > 7 ? 2 : 1));
+
+// The food someone most likely meant, even with a typing mistake. Undefined if nothing is close.
+export function guessFood(text) {
+  const q = text.trim().toLowerCase();
+  return FOODS.find((f) => f.names.includes(q)) ?? FOODS.find((f) => f.names.some((n) => closeEnough(n, q)));
+}
+
 const round1 = (n) => Math.round(n * 10) / 10;
 export function portion(food, grams) {
   const part = (key) => round1(((food.per100[key] ?? 0) * grams) / 100);

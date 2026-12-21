@@ -1,6 +1,6 @@
 // Reads sentences like "Tomorrow 4pm gym, then 45 min maths" or "Ate 2 eggs", in English and German.
 import { isoWeekday } from './dates.js';
-import { findFoods, portion } from './food.js';
+import { closeEnough, findFoods, guessFood, portion } from './food.js';
 
 const WEEKDAYS = [
   ['montag', 'monday', 'mon', 'mo'], ['dienstag', 'tuesday', 'tue', 'di'], ['mittwoch', 'wednesday', 'wed', 'mi'],
@@ -16,6 +16,35 @@ const re = (body) => new RegExp(`${B}(?:${body})${E}`, 'iu');
 const DAY_WORDS = [[/übermorgen|uebermorgen|day after tomorrow/, 2], [/heute|today|tonight/, 0], [/morgen|tomorrow/, 1]];
 const EATING = re('ate|eaten|eat|drank|gegessen|aß|getrunken|gefrühstückt');
 const FILLER = re('i|have|had|just|for|breakfast|lunch|dinner|today|ich|habe|hab|gerade|zum|frühstück|mittagessen|abendessen|heute');
+
+const COUNTS = { a: 1, an: 1, ein: 1, eine: 1, einen: 1, one: 1, eins: 1, two: 2, zwei: 2, three: 3, drei: 3, four: 4, vier: 4, five: 5, 'fünf': 5, half: 0.5, halbe: 0.5, halber: 0.5, halben: 0.5 };
+
+// "chicken breist two", "2 Eier" or "150 g rice": only an amount and a food, in any order.
+function readBareFood(part, today) {
+  const grams = part.match(/(\d+)\s*(?:g|gramm|grams?|ml)(?!\p{L})/iu);
+  let count = 1;
+  const words = part.replace(grams?.[0] ?? '', ' ').toLowerCase().split(/\s+/).filter((w) => {
+    const value = COUNTS[w] ?? (/^\d{1,2}x?$/.test(w) ? parseInt(w, 10) : null);
+    if (value == null) return w !== '' && w !== 'x';
+    count = value;
+    return false;
+  });
+  // One letter away from a food, but a different word: cooking is not cake, a trip is not rice.
+  const food = words.length && !/^(?:kochen|reise|reisen)$/.test(words.join(' ')) && guessFood(words.join(' '));
+  return food ? [{ kind: 'meal', day: today, ...portion(food, grams ? Number(grams[1]) : food.grams * count) }] : null;
+}
+
+// "Mathe 12 Punkte schriftlich"
+function readGrade(part, subjects) {
+  const points = part.match(/(?<!\d)(1[0-5]|\d)\s*(?:punkte?n?|points?|np|pts)(?!\p{L})/iu);
+  if (!points) return null;
+  const words = part.toLowerCase().split(/[^\p{L}\d]+/u);
+  const named = (name) => part.toLowerCase().includes(name.toLowerCase()) || words.some((w) => closeEnough(w, name.toLowerCase()));
+  const subject = subjects.find((s) => named(s.name));
+  if (!subject) return null;
+  const chosen = subject.parts.find((p) => named(p.name)) ?? subject.parts[0];
+  return [{ kind: 'grade', subjectId: subject.id, partId: chosen.id, points: Number(points[1]), title: '' }];
+}
 
 // "I ate 2 eggs and 80 g oats" or "Döner 700 kcal". Returns null when the text is not about food.
 function readMeals(part, today) {
@@ -34,7 +63,7 @@ function readMeals(part, today) {
     const grams = text.match(/(\d+)\s*(?:g|gramm|grams?|ml)(?!\p{L})/iu);
     const count = !grams && text.match(/(?<!\d)(\d{1,2})(?:\s*x)?(?!\d)/);
     const name = text.replace(grams?.[0] ?? count?.[0] ?? '', '').replace(/\s+/g, ' ').replace(/^(?:(?:of|an?|eine?n?)\s+)+/i, '').trim();
-    const food = findFoods(name)[0];
+    const food = findFoods(name)[0] ?? guessFood(name);
     if (!food) return { kind: 'unknown-meal', day: today, name };
     return { kind: 'meal', day: today, ...portion(food, grams ? Number(grams[1]) : food.grams * (count ? Number(count[1]) : 1)) };
   });
@@ -51,7 +80,7 @@ function toMinutes(h, m, suffix, afternoonHint) {
   return min < 1440 && Number(m ?? 0) < 60 ? min : null;
 }
 
-export function readSentence(text, { today }) {
+export function readSentence(text, { today, subjects = [] }) {
   const parts = text
     .split(/\s*(?:[;\n]|,(?!\d)|(?<![\p{L}])(?=(?:and then|und dann|danach|then|afterwards|anschließend)(?![\p{L}])))\s*/iu)
     .filter((p) => /[\p{L}\d]/u.test(p));
@@ -60,9 +89,9 @@ export function readSentence(text, { today }) {
   let previousEnd = null;
 
   for (const part of parts) {
-    const meals = readMeals(part, today);
-    if (meals) {
-      items.push(...meals);
+    const found = readGrade(part, subjects) ?? readMeals(part, today) ?? readBareFood(part, today);
+    if (found) {
+      items.push(...found);
       continue;
     }
     let rest = ` ${part} `;

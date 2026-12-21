@@ -6,11 +6,12 @@ import { FOODS, findFoods, portion, dailyNeed, ACTIVITY } from './food.js';
 import { readSentence } from './sentence.js';
 import { fetchNba } from './live.js';
 import { openForm, ask } from './forms.js';
+import { aiReady, hasAi, sortWithAi } from './ai.js';
 
 const $ = (id) => document.getElementById(id);
 const main = $('main');
 const ui = {
-  day: S.now().day, tell: '', foodQuery: '', backup: '',
+  day: S.now().day, tell: '', heard: {}, picking: false, foodQuery: '', backup: '',
   subjectId: null, partId: null, points: 10, weight: 1, gradeTitle: '',
 };
 let nba = { state: 'loading' };
@@ -43,7 +44,7 @@ function render() {
     .map((e) => [e.id, e.value]);
 
   $('nav').innerHTML = V.nav(page);
-  main.innerHTML = V[page]({ data, now: S.now(), ui, nba, canSave: !S.savingFails() });
+  main.innerHTML = V[page]({ data, now: S.now(), ui, nba, ai: hasAi(), canSave: !S.savingFails() });
   document.title = page === 'today' ? 'Daygrid' : `${V.PAGES[page]} | Daygrid`;
   if (page === 'me') typed.forEach(([id, value]) => { if ($(id)) $(id).value = value; });
 
@@ -56,13 +57,21 @@ function render() {
   if (moved && page === 'nba') loadNba();
 }
 
+let loading = 0;
 async function loadNba() {
+  const { teams } = S.getData().settings;
+  if (!teams.length) return;
+  const turn = ++loading;
+  let result;
   try {
-    nba = { state: 'ready', value: await fetchNba() };
+    result = { state: 'ready', ...(await fetchNba(teams)) };
   } catch (error) {
-    console.warn('NBA scores', error);
-    if (nba.state !== 'ready') nba = { state: 'error' };
+    console.warn('NBA games', error);
+    result = nba.state === 'ready' ? nba : { state: 'error' };
   }
+  // A newer request, for example after picking another team, wins.
+  if (turn !== loading) return;
+  nba = result;
   if (page === 'nba') render();
 }
 
@@ -248,7 +257,7 @@ const actions = {
   'add-plan': () => planForm(),
   'open-plan': (id) => planForm(find('plan', id)),
   'toggle-plan': (id) => { const p = find('plan', id); S.put('plan', { ...p, done: !p.done }); },
-  example: (text) => { ui.tell = text; render(); $('tell').value = text; $('tell').focus(); },
+  example: (text) => { ui.tell = text; render(); $('tell').focus(); },
   'pick-food': (name) => portionForm(FOODS.find((f) => f.name === name)),
   'add-meal': (query) => mealForm(null, query),
   'open-meal': (id) => mealForm(find('meals', id)),
@@ -266,6 +275,13 @@ const actions = {
   'open-subject': (id) => subjectForm(find('subjects', id)),
   'open-grade': (id) => gradeForm(find('grades', id)),
   'remove-grade': (id) => { S.remove('grades', id); toast('Grade deleted'); },
+  'pick-teams': () => { ui.picking = !ui.picking; render(); },
+  'toggle-team': (id) => {
+    ui.picking = true;
+    S.update((d) => ({ settings: { ...d.settings, teams: d.settings.teams.includes(id) ? d.settings.teams.filter((t) => t !== id) : [...d.settings.teams, id] } }));
+    loadNba();
+  },
+  'undo-bar': () => { ui.heard = {}; S.undo(); },
   reload: () => { nba = nba.state === 'ready' ? nba : { state: 'loading' }; render(); loadNba(); },
   undo: () => { S.undo(); $('toast').classList.remove('show'); },
   backup: async () => {
@@ -288,26 +304,53 @@ const actions = {
   },
 };
 
+// Puts what the bar understood into the right lists, as one step that can be undone.
+function addSorted({ items, say }, trouble) {
+  const { settings, subjects } = S.getData();
+  const today = S.now().day;
+  const plan = items.filter((i) => i.kind === 'plan').map(({ kind, ...p }) => S.newPlan(p));
+  const meals = items.filter((i) => i.kind === 'meal').map(({ kind, ...m }) => ({ id: S.newId(), ...m }));
+  const grades = items.filter((i) => i.kind === 'grade').map(({ kind, ...g }) => ({ id: S.newId(), term: settings.term, weight: 1, day: today, ...g }));
+  const unknown = items.find((i) => i.kind === 'unknown-meal');
+  const texts = [
+    ...meals.map((m) => ({ kind: 'meal', text: `${m.name}, ${m.estimated ? 'about ' : ''}${m.kcal} kcal` })),
+    ...plan.map((p) => ({ kind: 'plan', text: `${p.title}, ${p.due ? 'due ' : ''}${D.relativeDay(p.day, today)}${p.startMin == null ? '' : ` at ${D.formatTime(p.startMin)}`}` })),
+    ...grades.map((g) => {
+      const subject = subjects.find((s) => s.id === g.subjectId);
+      return { kind: 'grade', text: `${subject.name}, ${g.points} points, ${subject.parts.find((p) => p.id === g.partId)?.name}` };
+    }),
+  ];
+  if (texts.length || unknown) ui.tell = '';
+  ui.heard = { items: texts.length ? texts : null, say: trouble + (say || (texts.length || unknown ? '' : 'I could not tell where this belongs. Try "2 eggs" or "tomorrow 4pm gym".')) };
+  if (texts.length) S.update((d) => ({ plan: [...d.plan, ...plan], meals: [...d.meals, ...meals], grades: [...d.grades, ...grades] }));
+  else render();
+  if (page === 'today') $('tell').focus();
+  if (unknown) {
+    ui.day = today;
+    mealForm(null, unknown.name);
+  }
+}
+
 const forms = {
-  tell: (v) => {
-    const items = readSentence(v.text, { today: S.now().day });
-    if (!items.length) return toast('Write what you plan or ate, for example "Tomorrow 4pm gym"', false);
-    ui.tell = '';
-    $('tell').value = '';
-    const plan = items.filter((i) => i.kind === 'plan').map(({ kind, ...p }) => S.newPlan(p));
-    const meals = items.filter((i) => i.kind === 'meal').map(({ kind, ...m }) => ({ id: S.newId(), ...m }));
-    const unknown = items.find((i) => i.kind === 'unknown-meal');
-    if (plan.length || meals.length) {
-      S.update((d) => ({ plan: [...d.plan, ...plan], meals: [...d.meals, ...meals] }));
-      toast(`Added ${[
-        ...plan.map((p) => `${p.title} ${p.due ? 'due ' : ''}${D.relativeDay(p.day, S.now().day)}${p.startMin == null ? '' : ` at ${D.formatTime(p.startMin)}`}`),
-        ...meals.map((m) => `${m.name} (${m.kcal} kcal)`),
-      ].join(', ')}`);
+  tell: async (v) => {
+    const note = v.text.trim();
+    if (ui.heard.busy || !note) return;
+    const { subjects } = S.getData();
+    const context = { now: S.now(), subjects };
+    let sorted = null;
+    let trouble = '';
+    if (hasAi()) {
+      ui.heard = { busy: true };
+      render();
+      try {
+        sorted = await sortWithAi(note, context);
+      } catch (error) {
+        console.warn('Claude could not sort this', error);
+        trouble = error?.code === 'rate_limited' ? 'Your Claude limit is reached, so this was sorted with simple rules. ' : 'Claude did not answer, so this was sorted with simple rules. ';
+      }
     }
-    if (unknown) {
-      ui.day = S.now().day;
-      mealForm(null, unknown.name);
-    }
+    sorted ??= { items: readSentence(note, { today: context.now.day, subjects }), say: '' };
+    addSorted(sorted, trouble);
   },
   grade: (v) => {
     const { settings } = S.getData();
@@ -364,7 +407,13 @@ document.addEventListener('submit', (e) => {
 });
 main.addEventListener('input', (e) => {
   const { id, value } = e.target;
-  if (id === 'tell') ui.tell = value;
+  if (id === 'tell') {
+    ui.tell = value;
+    if (ui.heard.items || ui.heard.say) {
+      ui.heard = {};
+      $('heard').innerHTML = '';
+    }
+  }
   if (id === 'grade-title') ui.gradeTitle = value;
   if (id === 'food-search') {
     ui.foodQuery = value;
@@ -398,9 +447,10 @@ function tick() {
 }
 setInterval(tick, 10000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
-setInterval(() => { if (page === 'nba' && !document.hidden) loadNba(); }, 90000);
+setInterval(() => { if (page === 'nba' && !document.hidden && !ui.picking) loadNba(); }, 120000);
 
 render();
+aiReady.then((ready) => { if (ready && page === 'today') render(); });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch((error) => console.info('Offline use is not available here', error.message));
 }

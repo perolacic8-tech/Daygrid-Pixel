@@ -1,12 +1,15 @@
 # Daygrid
 
 A web app for the day, food and grades. It runs in the browser and can be installed on Windows and on phones.
-It has no build step, no account and no server: everything a person enters stays in their browser.
+It has no build step, no account and no server: everything a person enters stays in their browser,
+except the text in the bar on Today, which goes to Claude if Claude sorts it.
 
 - `index.html`, `style.css`: the page and its look
 - `js/app.js`: clicks and forms, `js/views.js`: the pages, `js/forms.js`: dialogs
-- `js/sentence.js`: reads "Tell me your day", `js/food.js`: food values and energy need, `js/grades.js`: points
-- `js/live.js`: NBA scores from ESPN, `js/store.js`: saving and sample data
+- `js/ai.js`: asks Claude where a note belongs. Only works when the app runs inside Claude
+- `js/sentence.js`: sorts notes with fixed rules when Claude is not there, `js/food.js`: food values and energy need, `js/grades.js`: points
+- `js/live.js`: NBA teams and games from ESPN. Inside Claude it reads `nba.json`, made with `npm run nba`
+- `js/store.js`: saving and sample data
 - `sw.js`: offline use. A new file has to be added to its list.
 
 Start it with `npm start` and open http://localhost:8080. Check the calculations with `npm test`.

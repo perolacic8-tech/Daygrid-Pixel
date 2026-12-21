@@ -1,1 +1,1 @@
-{ "name": "daygrid", "private": true, "type": "module", "scripts": { "test": "node --test test/*.js", "start": "python3 -m http.server 8080" } }
+{ "name": "daygrid", "private": true, "type": "module", "scripts": { "test": "node --test test/*.js", "nba": "node scripts/nba.mjs", "start": "python3 -m http.server 8080" } }
