@@ -121,7 +121,7 @@ const EXAMPLES = ['Tomorrow 4pm gym, then 45 min maths', 'Ate 2 eggs and a banan
 export function today({ data, now, ui }) {
   return `
   <header class="top"><div><p>${D.formatDay(now.day, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-    <h1>${greeting(now.min)}${data.settings.name ? `, ${esc(data.settings.name)}` : ''}</h1></div>${averageRing(data)}</header>
+    <h1>${greeting(now.min)}, ${esc(data.settings.name || 'sir')}</h1></div>${averageRing(data)}</header>
   ${sampleNote(data)}
   <div class="board">
     <section class="card plan">${dayStrip(ui.day, now.day, (day) => data.plan.some((p) => p.day === day))}${nextUp(now, data)}
@@ -305,7 +305,7 @@ export function me({ data, ui, canSave }) {
   return `<header class="top"><div><h1>Me</h1><p>Your settings and your data</p></div></header>
   ${sampleNote(data)}
   <div class="board even"><form class="card form" data-form="settings"><h2>Settings</h2>
-    ${field('name', 'Your name', s.name, 'maxlength="40" autocomplete="given-name"')}
+    ${field('name', 'How should Daygrid greet you?', s.name, 'maxlength="40" autocomplete="off" placeholder="sir"')}
     <div class="pair">${field('need', 'kcal your body needs a day', s.need, 'type="number" min="1200" max="8000" required')}${field('calorieGoal', 'kcal you want to eat a day', s.calorieGoal, 'type="number" min="1200" max="8000" required')}</div>
     ${s.calorieGoal < s.need * 0.8 ? '<p class="care">This goal is far below what your body uses. Talk to a doctor before you eat this little for longer, above all while you are still growing.</p>' : ''}
     <div class="pair">${field('proteinGoal', 'Protein goal, g', s.proteinGoal, 'type="number" min="10" max="400" required')}${field('fiberGoal', 'Fiber goal, g', s.fiberGoal, 'type="number" min="5" max="100" required')}</div>
