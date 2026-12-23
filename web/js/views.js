@@ -12,10 +12,10 @@ const num = (n) => Math.round(n).toLocaleString('en-GB');
 const one = (n) => (Math.round(n * 10) / 10).toFixed(1);
 const button = (act, label, { id = '', cls = '', extra = '' } = {}) =>
   `<button type="button" class="${cls}" data-act="${act}" data-id="${esc(id)}" ${extra}>${label}</button>`;
-const iconButton = (act, name, label, options = {}) =>
+export const iconButton = (act, name, label, options = {}) =>
   button(act, icon(name), { ...options, cls: `round ${options.cls ?? ''}`, extra: `aria-label="${esc(label)}" title="${esc(label)}"` });
 
-export const PAGES = { today: 'Today', food: 'Food', grades: 'Grades', nba: 'NBA', me: 'Me' };
+export const PAGES = { today: 'Today', food: 'Food', notes: 'Notes', grades: 'Grades', nba: 'NBA', me: 'Me' };
 
 export const nav = (page) => `
   <a class="brand" href="#today"><img src="icons/icon-192.png" alt="" width="40" height="40"><span>Daygrid</span></a>
@@ -23,7 +23,7 @@ export const nav = (page) => `
     <li><a href="#${key}" ${key === page ? 'aria-current="page"' : ''}>${icon(key)}<span>${label}</span></a></li>`).join('')}
   </ul>`;
 
-const sampleNote = (data, sync) => data.sample ? `
+export const sampleNote = (data, sync) => data.sample ? `
   <aside class="note"><p>${sync === 'connecting' ? 'Looking for your own entries. Until then you see sample entries.' : 'These are sample entries, so you can look around. What you add to them is not kept.'}</p>${button('start-empty', 'Start with my own', { cls: 'small' })}</aside>` : '';
 
 const dayStrip = (selected, today, marked) => {
@@ -116,19 +116,19 @@ function averageRing(data) {
 }
 
 const greeting = (min) => (min < 300 ? 'Still up' : min < 720 ? 'Good morning' : min < 1080 ? 'Good afternoon' : 'Good evening');
-const EXAMPLES = ['chicken breist two', 'morgen 18 uhr training', 'Mathe 12 Punkte'];
+const EXAMPLES = ['chicken breist two', 'morgen 18 uhr training', 'Mathe 12 Punkte', 'note: present for mum'];
 
-const HEARD = { meal: ['food', 'Food'], plan: ['today', 'Today'], grade: ['grades', 'Grades'] };
+const HEARD = { meal: ['food', 'Food'], plan: ['today', 'Today'], grade: ['grades', 'Grades'], note: ['notes', 'Notes'] };
 export function heard({ busy, items, say }) {
   if (busy) return '<p>Sorting it for you</p>';
   if (!items?.length) return say ? `<p>${esc(say)}</p>` : '';
-  return `<ul>${items.map((i) => `<li><a href="#${HEARD[i.kind][0]}">${HEARD[i.kind][1]}</a> ${esc(i.text)}</li>`).join('')}</ul>
+  return `<ul>${items.map((i) => `<li><a href="#${esc(i.to ?? HEARD[i.kind][0])}">${HEARD[i.kind][1]}</a> ${esc(i.text)}</li>`).join('')}</ul>
     ${say ? `<p>${esc(say)}</p>` : ''}${button('undo-bar', 'Undo', { cls: 'small' })}`;
 }
 
 const bar = (ui, ai) => `<section class="ask ${ui.heard.busy ? 'busy' : ''}">
   <form data-form="tell"><span class="orb" aria-hidden="true"></span>
-    <input id="tell" name="text" autocomplete="off" maxlength="400" aria-label="Write what you ate, plan or got as a grade" placeholder="What did you eat, plan or get as a grade?" value="${esc(ui.tell)}" ${ui.heard.busy ? 'readonly' : ''}>
+    <input id="tell" name="text" autocomplete="off" maxlength="400" aria-label="Write what you ate, plan, got as a grade or want to note" placeholder="What did you eat, plan or want to note?" value="${esc(ui.tell)}" ${ui.heard.busy ? 'readonly' : ''}>
     <button class="round" aria-label="Sort it" ${ui.heard.busy ? 'disabled' : ''}>${icon('send')}</button></form>
   <div id="heard" class="heard" role="status">${heard(ui.heard)}</div>
   ${ui.heard.busy || ui.heard.items || ui.heard.say ? '' : `<div class="chips">${EXAMPLES.map((e) => button('example', esc(e), { id: e })).join('')}${ai ? '<span>Sorted by Claude</span>' : ''}</div>`}
@@ -335,7 +335,7 @@ export function nba({ data, ui, nba: feed, sync }) {
 /* ---------- Me ---------- */
 
 const SYNC = {
-  on: 'Everything you enter is on all your devices where you open Daygrid with your Claude account. Nobody else can see it.',
+  on: 'Everything you enter is on all your devices where you open Daygrid with your Claude account. Only you can see it, and Claude when you ask it.',
   connecting: 'Connecting to your other devices.',
   waiting: 'Your other devices cannot be reached right now. Your entries are saved here and follow as soon as it works again.',
   failed: 'Sharing with your other devices has stopped. Your entries are saved here. Open Daygrid again, and make a backup if this stays.',

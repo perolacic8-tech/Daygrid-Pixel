@@ -9,6 +9,9 @@ export const aiReady = Promise.resolve(globalThis.claude?.use?.('sample') ?? nul
   .then((s) => { sample = s; return !!s; }).catch(() => false);
 export const hasAi = () => !!sample;
 
+// Asks for a text, for example about the notes.
+export const askClaude = (turns, options) => sample(turns, { cache: false, ...options });
+
 export function buildPrompt(text, { now, subjects }) {
   const next = Array.from({ length: 8 }, (_, i) => `${formatDay(now.day + i, { weekday: 'long' })} = ${dayToInput(now.day + i)}`).join(', ');
   return `You sort short notes for a personal day planner. The note can be German, English or mixed, and full of typing mistakes.
@@ -19,6 +22,7 @@ Each item is one of these:
 {"type":"meal","food":string|null,"name":string,"grams":number,"kcal":number,"protein":number,"carbs":number,"fat":number,"fiber":number,"day":"YYYY-MM-DD"}
 {"type":"plan","title":string,"day":"YYYY-MM-DD","start":"HH:MM"|null,"minutes":number|null,"exam":boolean,"due":boolean}
 {"type":"grade","subject":string,"part":string|null,"points":0-15,"title":string}
+{"type":"note","title":string,"text":string}
 
 Rules:
 - A food or drink alone, such as "chicken breist two", is a meal that was eaten. Buying, cooking or eating something later is a plan.
@@ -27,6 +31,7 @@ Rules:
 - "name" and "title" are short, correctly spelled and in the language of the note.
 - "due" is true for a deadline, "exam" for a test. Without a day, use today. Things "after that" start when the one before ends.
 - A grade needs a subject from the subject list and points. Use the exact subject and part names. If the subject is missing in the list, add no item and explain it in "say".
+- An idea, a thought or something to remember that is not to be done on a certain day is a note: a short title, and the full text in "text".
 - If the note fits nowhere, return no items and say in one short sentence, in the language of the note, what is missing. Otherwise "say" is "".
 
 Food list (usual portion in g): ${FOODS.map((f) => `${f.name} (${f.grams})`).join('; ')}
@@ -64,6 +69,7 @@ export function readAnswer(answer, { now, subjects }) {
         durationMin: minutes >= 5 ? minutes : startMin == null ? null : 60, exam: i.exam === true, due: i.due === true,
       }];
     }
+    if (i?.type === 'note' && (text(i.title) || text(i.text, 2000))) return [{ kind: 'note', title: text(i.title), text: text(i.text, 2000) }];
     if (i?.type === 'grade') {
       const subject = subjects.find((s) => same(s.name, i.subject));
       if (!subject || !Number.isInteger(i.points) || i.points < 0 || i.points > 15) return [];

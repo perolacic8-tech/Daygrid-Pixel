@@ -2,7 +2,7 @@
 // and its value is kept as text, so that two versions are the same only if everything in them is.
 import { dayToInput } from './dates.js';
 
-const LISTS = ['plan', 'subjects', 'grades', 'meals'];
+const LISTS = ['plan', 'subjects', 'grades', 'meals', 'notes'];
 
 export function flatten(data) {
   const entries = new Map();
@@ -35,6 +35,8 @@ const split = (key) => [key.slice(0, key.indexOf('/')), key.slice(key.indexOf('/
 export function docFor(key, text) {
   const [list] = split(key);
   if (list === 'settings' || list === 'subjects') return list;
+  // Pages can be long, so each has its own document.
+  if (list === 'notes') return `notes-${split(key)[1]}`;
   return `${list}-${dayToInput(JSON.parse(text).day).slice(0, 7)}`;
 }
 
@@ -57,12 +59,15 @@ export function readDocs(docs, mine = new Map()) {
 }
 
 // base is what this device last saw in the shared copy. What changed here since then stays, the rest comes from there.
-export function merge(mine, base, shared) {
+// If a page was changed on two devices, copy gets the version that would be lost.
+export function merge(mine, base, shared, copy) {
   const result = new Map();
   for (const key of new Set([...mine.keys(), ...shared.keys()])) {
     const changedHere = base.has(key) ? mine.get(key) !== base.get(key) : !shared.has(key);
     const text = changedHere || (key.startsWith('settings/') && !shared.has(key)) ? mine.get(key) : shared.get(key);
     if (text !== undefined) result.set(key, text);
+    const theirs = shared.get(key);
+    if (copy && key.startsWith('notes/') && changedHere && text && theirs && theirs !== text && theirs !== base.get(key)) copy(JSON.parse(theirs));
   }
   return result;
 }

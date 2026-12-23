@@ -2,6 +2,7 @@
 import { toDay } from './dates.js';
 import { FOODS, portion } from './food.js';
 import { flatten, merge, unflatten } from './merge.js';
+import { textDoc } from './notetext.js';
 
 const KEY = 'daygrid';
 const UNDO_LIMIT = 20;
@@ -17,7 +18,7 @@ const defaultSettings = () => ({
 });
 
 export const emptyData = () => ({
-  version: 1, sample: false, settings: defaultSettings(), plan: [], subjects: [], grades: [], meals: [],
+  version: 1, sample: false, settings: defaultSettings(), plan: [], subjects: [], grades: [], meals: [], notes: [],
 });
 
 export const newPlan = (fields) => ({
@@ -55,6 +56,13 @@ export function sampleData() {
     newPlan({ title: 'German essay', day: day + 3, due: true }),
     newPlan({ title: 'Dinner with friends', day: day + 4, startMin: 1140, durationMin: 120 }),
   ];
+  const school = { id: newId(), parent: null, icon: '📚', title: 'School', doc: textDoc('Everything for my classes.'), at: Date.now() };
+  data.notes = [school, { id: newId(), parent: school.id, icon: '🔬', title: 'Physics test', at: Date.now() + 1, doc: { type: 'doc', content: [
+    { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'What comes up' }] },
+    { type: 'taskList', content: [['Newton\'s laws', true], ['Free fall', false], ['Energy and work', false]].map(([text, checked]) => ({
+      type: 'taskItem', attrs: { checked }, content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })) },
+    ...textDoc('Free fall: v = g · t and s = ½ · g · t²').content,
+  ] } }];
   const days = [
     [['Muesli', 80], ['Banana', 120], ['Döner', 400]],
     [['Oats', 80], ['Milk', 250], ['Spaghetti Bolognese', 500], ['Apple', 150], ['Pizza Margherita', 350]],
@@ -120,12 +128,18 @@ export function update(change) {
   if (history.length > UNDO_LIMIT) history.shift();
   commit(after);
 }
+// Saves without a step for undo, for typing in notes: the editor has its own undo.
+export const write = (change) => commit({ ...data, ...change(data) });
 export function undo() {
   if (!history.length) return;
   const { before, after } = history.pop();
   // Entries can have come from another device since then. Those stay, only the own change is taken back.
   commit(data === after ? before : unflatten(data, merge(flatten(before), flatten(after), flatten(data))));
 }
+// Text still being typed is saved before entries of other devices are compared with it.
+const pending = new Set();
+export const beforeSharing = (fn) => pending.add(fn);
+export const savePending = () => pending.forEach((fn) => fn());
 // Takes over entries from another device.
 export function adopt(next) {
   if (data.sample !== next.sample) history.length = 0;

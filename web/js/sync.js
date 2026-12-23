@@ -31,7 +31,7 @@ function saveBase() {
   } catch { /* memory is enough until the page closes */ }
 }
 
-// What this page wrote a moment ago. An older copy that arrives late must not undo it.
+// What this page wrote a moment ago, and what was there before. An older copy that arrives late must not undo it.
 const fresh = new Map();
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 let waiting = null;
@@ -51,13 +51,14 @@ function settle() {
     setTimeout(settle, 1000);
     return;
   }
+  S.savePending();
   const docs = waiting.docs.map((d) => [d.id, d.data()]);
   waiting = null;
   loadBase();
   const data = S.getData();
   const mine = flatten(data);
   const read = readDocs(docs, mine);
-  const late = [...fresh].filter(([key, f]) => Date.now() - f.time < SETTLE_MS && read.entries.get(key) !== f.text);
+  const late = [...fresh].filter(([key, f]) => Date.now() - f.time < SETTLE_MS && read.entries.get(key) !== f.text && f.old.has(read.entries.get(key)));
   if (late.length) {
     clearTimeout(again);
     again = setTimeout(() => col.get().then(receive, () => {}), SETTLE_MS);
@@ -69,7 +70,12 @@ function settle() {
     if (read.entries.size) S.adopt(unflatten(S.emptyData(), read.entries));
   } else {
     // A completely empty shared copy is a new one, not a wish to delete everything here.
-    const next = merge(mine, docs.length ? base : new Map(), read.entries);
+    const copies = [];
+    const next = merge(mine, docs.length ? base : new Map(), read.entries, (note) => copies.push(note));
+    for (const note of copies) {
+      const id = S.newId();
+      next.set(`notes/${id}`, JSON.stringify({ ...note, id, title: `${note.title.slice(0, 160)} (from another device)`.trim() }));
+    }
     const same = next.size === mine.size && [...next].every(([key, text]) => mine.get(key) === text);
     if (!same) S.adopt(unflatten(data, next));
   }
@@ -112,7 +118,6 @@ async function push() {
 
 async function write(id, patch) {
   const doc = col.doc(id);
-  const time = Date.now();
   const list = id.split('-')[0];
   const keys = Object.entries(patch).map(([item, text]) => [`${list}/${item}`, text]);
   if (!shared.docs.has(id)) {
@@ -127,9 +132,13 @@ async function write(id, patch) {
     if (text !== null) places.push(id);
     if (places.length) shared.at.set(key, places);
     else shared.at.delete(key);
+    if (text !== null || !places.length) {
+      const last = fresh.get(key);
+      const old = last && Date.now() - last.time < SETTLE_MS ? last.old.add(last.text) : new Set();
+      fresh.set(key, { text: text ?? undefined, old: old.add(base.get(key)), time: Date.now() });
+    }
     if (text !== null) base.set(key, text);
     else if (!places.length) base.delete(key);
-    if (text !== null || !places.length) fresh.set(key, { text: text ?? undefined, time: Math.max(time, Date.now()) });
   }
   saveBase();
 }
@@ -162,8 +171,12 @@ export async function startSync(onState) {
   S.onChange(() => {
     if (!shared || writing) return;
     clearTimeout(timer);
-    timer = setTimeout(push, 600);
+    timer = setTimeout(push, 1200);
   });
   addEventListener('online', () => { if (state === 'waiting') push(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) push(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return;
+    S.savePending();
+    push();
+  });
 }

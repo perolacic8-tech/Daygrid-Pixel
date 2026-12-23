@@ -4,7 +4,7 @@ import { changes, flatten, merge, readDocs, unflatten } from '../js/merge.js';
 
 const DAY = 20808; // 21 December 2026
 const meal = (id, day = DAY, kcal = 100) => ({ id, day, kcal });
-const make = (meals = [], settings = { need: 2400 }) => ({ sample: false, settings, plan: [], subjects: [], grades: [], meals });
+const make = (meals = [], settings = { need: 2400 }) => ({ sample: false, settings, plan: [], subjects: [], grades: [], notes: [], meals });
 const flat = (...args) => flatten(make(...args));
 const ids = (entries) => [...entries.keys()].filter((k) => k.startsWith('meals')).sort();
 
@@ -53,4 +53,16 @@ test('deleted entries are cleared, unknown documents ignored', () => {
   const read = readDocs([['meals-2026-12', { items: { a: null, b: JSON.stringify(meal('b')) } }], ['other', { items: { x: '1' } }], ['plan-2026-12', {}]]);
   assert.deepEqual([...read.entries.keys()], ['meals/b']);
   assert.deepEqual([...changes(new Map(), read.entries, read.at)], [['meals-2026-12', { b: null }]]);
+});
+test('a page changed on two devices is kept in both versions, other entries are not', () => {
+  const note = (title) => new Map([['notes/a', JSON.stringify({ id: 'a', title })], ['meals/m', JSON.stringify(meal('m', DAY, title.length))]]);
+  const copies = [];
+  const next = merge(note('mine'), note('old'), note('theirs'), (n) => copies.push(n.title));
+  assert.equal(JSON.parse(next.get('notes/a')).title, 'mine');
+  assert.deepEqual(copies, ['theirs']);
+  for (const [mine, base, shared] of [['old', 'old', 'theirs'], ['mine', 'old', 'old'], ['same', 'old', 'same']]) merge(note(mine), note(base), note(shared), () => assert.fail());
+});
+test('every page has its own document', () => {
+  const data = { ...make(), notes: [{ id: 'a', title: '' }] };
+  assert.ok(changes(flatten(data), new Map(), new Map()).has('notes-a'));
 });

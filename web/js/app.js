@@ -8,6 +8,7 @@ import { fetchNba } from './live.js';
 import { openForm, ask } from './forms.js';
 import { aiReady, hasAi, sortWithAi } from './ai.js';
 import { startSync, syncState } from './sync.js';
+import { ask as askNotes, leaveNotes, noteActions, noteFromText, showNotes, startNotes } from './notes.js';
 import { installState, startInstall, installApp } from './install.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,7 +29,9 @@ function selectSubject(id) {
 /* ---------- Drawing ---------- */
 
 function render() {
-  const next = location.hash.slice(1) in V.PAGES ? location.hash.slice(1) : 'today';
+  const [wanted, wantedId] = location.hash.slice(1).split('/');
+  const next = wanted in V.PAGES ? wanted : 'today';
+  if (next !== 'notes') leaveNotes();
   const data = S.getData();
   const subject = data.subjects.find((s) => s.id === ui.subjectId);
   if (!subject) selectSubject(null);
@@ -36,6 +39,15 @@ function render() {
 
   const moved = next !== page;
   page = next;
+  if (page === 'notes') {
+    if (moved) {
+      $('nav').innerHTML = V.nav(page);
+      document.title = `${V.PAGES[page]} | Daygrid`;
+      scrollTo(0, 0);
+    }
+    showNotes(main, wantedId);
+    return;
+  }
   // Drawing replaces the page, so typing position and unsaved text are put back afterwards.
   const active = document.activeElement;
   const focus = !moved && main.contains(active)
@@ -254,6 +266,7 @@ function gradeForm(g) {
 /* ---------- Clicks ---------- */
 
 const actions = {
+  ...noteActions,
   'pick-day': (id) => { ui.day = Number(id); render(); },
   'shift-day': (id) => { ui.day += Number(id); render(); },
   'add-plan': () => planForm(),
@@ -303,7 +316,7 @@ const actions = {
       toast('Everything is empty now');
     };
     if (S.getData().sample) empty();
-    else ask({ title: 'Delete everything?', text: `Your plans, food, grades and settings are removed${syncState() === 'off' ? ' from this device' : ' from all your devices'}. Make a backup first if you may want them back.`, yes: 'Delete everything', onYes: empty });
+    else ask({ title: 'Delete everything?', text: `Your plans, food, notes, grades and settings are removed${syncState() === 'off' ? ' from this device' : ' from all your devices'}. Make a backup first if you may want them back.`, yes: 'Delete everything', onYes: empty });
   },
 };
 
@@ -314,6 +327,7 @@ function addSorted({ items, say }, trouble) {
   const plan = items.filter((i) => i.kind === 'plan').map(({ kind, ...p }) => S.newPlan(p));
   const meals = items.filter((i) => i.kind === 'meal').map(({ kind, ...m }) => ({ id: S.newId(), ...m }));
   const grades = items.filter((i) => i.kind === 'grade' && subjects.some((s) => s.id === i.subjectId)).map(({ kind, ...g }) => ({ id: S.newId(), term: settings.term, weight: 1, day: today, ...g }));
+  const notes = items.filter((i) => i.kind === 'note').map((n) => noteFromText(n.title, n.text));
   const unknown = items.find((i) => i.kind === 'unknown-meal');
   const texts = [
     ...meals.map((m) => ({ kind: 'meal', text: `${m.name}, ${m.estimated ? 'about ' : ''}${m.kcal} kcal` })),
@@ -322,10 +336,11 @@ function addSorted({ items, say }, trouble) {
       const subject = subjects.find((s) => s.id === g.subjectId);
       return { kind: 'grade', text: `${subject.name}, ${g.points} points, ${subject.parts.find((p) => p.id === g.partId)?.name}` };
     }),
+    ...notes.map((n) => ({ kind: 'note', text: n.title || 'Untitled', to: `notes/${n.id}` })),
   ];
   if (texts.length || unknown) ui.tell = '';
   ui.heard = { items: texts.length ? texts : null, say: trouble + (say || (texts.length || unknown ? '' : 'I could not tell where this belongs. Try "2 eggs" or "tomorrow 4pm gym".')) };
-  if (texts.length) S.update((d) => ({ plan: [...d.plan, ...plan], meals: [...d.meals, ...meals], grades: [...d.grades, ...grades] }));
+  if (texts.length) S.update((d) => ({ plan: [...d.plan, ...plan], meals: [...d.meals, ...meals], grades: [...d.grades, ...grades], notes: [...d.notes, ...notes] }));
   else render();
   if (page === 'today') $('tell').focus();
   if (unknown) {
@@ -335,6 +350,7 @@ function addSorted({ items, say }, trouble) {
 }
 
 const forms = {
+  ask: (v) => askNotes(v.text),
   tell: async (v) => {
     const note = v.text.trim();
     if (ui.heard.busy || !note) return;
@@ -342,7 +358,10 @@ const forms = {
     const context = { now: S.now(), subjects };
     let sorted = null;
     let trouble = '';
-    if (hasAi()) {
+    // "note: ..." is clear enough without asking Claude.
+    const [, noted] = note.match(/^(?:note|notiz|idea|idee)\s*:\s*(.+)$/is) ?? [];
+    if (noted) sorted = { items: [{ kind: 'note', title: noted.slice(0, 120), text: noted.length > 120 ? noted : '' }], say: '' };
+    else if (hasAi()) {
       ui.heard = { busy: true };
       render();
       try {
@@ -453,9 +472,10 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) tick
 setInterval(() => { if (page === 'nba' && !document.hidden && !ui.picking) loadNba(); }, 120000);
 
 render();
+startNotes(toast);
 startSync(render);
 startInstall(render);
-aiReady.then((ready) => { if (ready && page === 'today') render(); });
+aiReady.then((ready) => { if (ready && (page === 'today' || page === 'notes')) render(); });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch((error) => console.info('Offline use is not available here', error.message));
 }
