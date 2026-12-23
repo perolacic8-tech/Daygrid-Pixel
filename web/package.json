@@ -1,0 +1,8 @@
+{
+  "name": "daygrid", "private": true, "type": "module",
+  "scripts": {
+    "test": "node --test test/*.js", "nba": "node scripts/nba.mjs", "start": "python3 -m http.server 8080",
+    "editor": "esbuild scripts/editor.js --bundle --minify --format=esm --target=es2022 --charset=utf8 --legal-comments=none --outfile=js/vendor/editor.js \"--banner:js=/* Tiptap and ProseMirror, MIT licence, see LICENSE.txt. Made with npm run editor. */\""
+  },
+  "devDependencies": { "@tiptap/core": "3.35.3", "@tiptap/extension-details": "3.35.3", "@tiptap/extension-list": "3.35.3", "@tiptap/extensions": "3.35.3", "@tiptap/pm": "3.35.3", "@tiptap/starter-kit": "3.35.3", "esbuild": "^0.25.0" }
+}
