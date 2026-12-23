@@ -4,6 +4,7 @@ import * as F from './food.js';
 import * as G from './grades.js';
 import { TEAMS, teamById } from './live.js';
 import { icon } from './icons.js';
+import { COLORS, sampleOf } from './theme.js';
 
 export const esc = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -354,7 +355,12 @@ export function me({ data, ui, canSave, sync, install }) {
     <div class="pair">${field('proteinGoal', 'Protein goal, g', s.proteinGoal, 'type="number" min="10" max="400" required')}${field('fiberGoal', 'Fiber goal, g', s.fiberGoal, 'type="number" min="5" max="100" required')}</div>
     <label>Your half-years, one per line<textarea id="set-terms" name="terms" rows="4" required>${esc(s.terms.join('\n'))}</textarea></label>
     <button class="btn pink">Save settings</button></form>
-  <div class="stack">${install ? `<section class="card form"><h2>Daygrid on this computer</h2>
+  <div class="stack"><section class="card form"><h2>Color</h2>
+    <div class="colors" role="group" aria-label="Color">${Object.entries(COLORS).map(([key, { name: label }]) => {
+    const [base, glow] = sampleOf(key);
+    return button('pick-color', `<i style="background:linear-gradient(135deg, ${glow}, ${base} 62%)"></i>${label}`, { id: key, extra: `aria-pressed="${key === (s.color in COLORS ? s.color : 'purple')}"` });
+  }).join('')}</div></section>
+  ${install ? `<section class="card form"><h2>Daygrid on this computer</h2>
     <p>${install === 'installed' ? 'Daygrid is installed as an app on this computer.' : 'Install Daygrid as an app with its own window and icon.'}</p>
     ${button('install', install === 'installed' ? 'Open the app' : 'Install Daygrid', { cls: 'btn pink' })}</section>` : ''}
   <section class="card form"><h2>Your data</h2>

@@ -14,7 +14,7 @@ export const now = () => {
 
 const defaultSettings = () => ({
   name: '', terms: ['Half-year 1', 'Half-year 2', 'Half-year 3', 'Half-year 4'], term: 'Half-year 1',
-  need: 2400, calorieGoal: 2400, proteinGoal: 100, fiberGoal: 30, body: null, teams: [],
+  need: 2400, calorieGoal: 2400, proteinGoal: 100, fiberGoal: 30, body: null, teams: [], color: 'purple',
 });
 
 export const emptyData = () => ({

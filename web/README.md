@@ -8,6 +8,7 @@ and a question on the notes page goes to Claude together with the notes and rece
 
 - `index.html`, `style.css`: the page and its look
 - `js/app.js`: clicks and forms, `js/views.js`: the pages, `js/forms.js`: dialogs
+- `js/theme.js`: the colors to choose from. A new color in `style.css` is written as `rgb(var(--c-170c2b, 23 12 43))` and added to its list
 - `js/ai.js`: asks Claude where a note belongs. Only works when the app runs inside Claude
 - `js/sentence.js`: sorts notes with fixed rules when Claude is not there, `js/food.js`: food values and energy need, `js/grades.js`: points
 - `js/live.js`: NBA teams and games from ESPN. Inside Claude it reads `nba.json`, made with `npm run nba`

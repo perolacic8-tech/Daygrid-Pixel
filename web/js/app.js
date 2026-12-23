@@ -9,6 +9,7 @@ import { openForm, ask } from './forms.js';
 import { aiReady, hasAi, sortWithAi } from './ai.js';
 import { startSync, syncState } from './sync.js';
 import { ask as askNotes, leaveNotes, noteActions, noteFromText, showNotes, startNotes } from './notes.js';
+import { showColor } from './theme.js';
 import { installState, startInstall, installApp } from './install.js';
 
 const $ = (id) => document.getElementById(id);
@@ -33,6 +34,7 @@ function render() {
   const next = wanted in V.PAGES ? wanted : 'today';
   if (next !== 'notes') leaveNotes();
   const data = S.getData();
+  showColor(data.settings.color);
   const subject = data.subjects.find((s) => s.id === ui.subjectId);
   if (!subject) selectSubject(null);
   else if (!subject.parts.some((p) => p.id === ui.partId)) ui.partId = subject.parts[0]?.id ?? null;
@@ -279,6 +281,7 @@ const actions = {
   'repeat-meal': (id) => { const { id: _, ...meal } = find('meals', id); addMeals([{ ...meal, day: mealDay() }]); },
   'remove-meal': (id) => { const m = find('meals', id); S.remove('meals', id); toast(`Removed ${m.name}`); },
   need: needForm,
+  'pick-color': (color) => S.write((d) => ({ settings: { ...d.settings, color } })),
   'pick-term': (term) => S.update((d) => ({ settings: { ...d.settings, term } })),
   'pick-subject': (id) => {
     selectSubject(id);
@@ -312,7 +315,7 @@ const actions = {
   },
   'start-empty': () => {
     const empty = () => {
-      S.update((d) => ({ ...S.emptyData(), settings: { ...S.emptyData().settings, name: d.settings.name } }));
+      S.update((d) => ({ ...S.emptyData(), settings: { ...S.emptyData().settings, name: d.settings.name, color: d.settings.color } }));
       toast('Everything is empty now');
     };
     if (S.getData().sample) empty();
