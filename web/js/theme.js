@@ -11,6 +11,7 @@ export const SHADES = `
 
 // Places on the color wheel in degrees: base for the rooms and cards, glow for the light and the accents.
 // cool and warm are two more accents, moved only where they would look like the others. soft and softGlow make them weaker.
+// strong gives the bright parts, such as the chosen page and the bars, another hue than the rooms.
 export const COLORS = {
   purple: { name: 'Purple', base: 295, glow: 347 },
   blue: { name: 'Blue', base: 262, glow: 312 },
@@ -18,6 +19,9 @@ export const COLORS = {
   green: { name: 'Green', base: 160, glow: 128 },
   gold: { name: 'Gold', base: 75, glow: 45, warm: 100 },
   red: { name: 'Red', base: 18, glow: 45, warm: 88 },
+  redgrey: { name: 'Red and grey', base: 20, glow: 22, warm: 60, soft: 0.1, strong: 20 },
+  redbeige: { name: 'Red and beige', base: 20, glow: 78, warm: 88, softGlow: 0.45 },
+  redblue: { name: 'Red and blue', base: 262, glow: 18, strong: 18 },
   pink: { name: 'Pink', base: 345, glow: 300 },
   grey: { name: 'Grey', base: 280, glow: 347, soft: 0.1, softGlow: 0.4 },
 };
@@ -44,10 +48,11 @@ function toRgb([light, strength, hue]) {
   return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
 }
 
-export function shade(hex, { base, glow, cool = 203, warm = 65, soft = 1, softGlow = 1 }) {
+export function shade(hex, { base, glow, cool = 203, warm = 65, soft = 1, softGlow = 1, strong }) {
   const [light, strength, hue] = toLch(hex);
   let turned = [light, strength, hue - 65 + warm];
   if (hue > 312) turned = [light, strength * softGlow, hue - 347 + glow];
+  else if (hue > 250 && strong != null && strength > 0.12 && light > 0.42 && light < 0.76) turned = [light, strength, hue - 295 + strong];
   else if (hue > 250) turned = [light, strength * soft, hue - 295 + base];
   else if (hue > 150) turned = [light, strength, hue - 203 + cool];
   // A screen cannot show every hue this strong. Then it gets weaker, but never lighter or darker.
@@ -64,7 +69,7 @@ export function shade(hex, { base, glow, cool = 203, warm = 65, soft = 1, softGl
   return toRgb(turned).map((c) => Math.round(fromLinear(Math.min(Math.max(c, 0), 1)) * 255));
 }
 
-export const sampleOf = (key) => ['6e49dd', 'ffa6d0'].map((hex) => `rgb(${shade(hex, COLORS[key]).join(' ')})`);
+export const sampleOf = (key) => (COLORS[key].strong == null ? ['6e49dd', 'ffa6d0'] : ['55447d', '6e49dd']).map((hex) => `rgb(${shade(hex, COLORS[key]).join(' ')})`);
 
 let shown = 'purple';
 export function showColor(wanted) {
@@ -77,7 +82,7 @@ export function showColor(wanted) {
     else style.setProperty(`--c-${hex}`, shade(hex, COLORS[key]).join(' '));
   }
   // The logo is a picture, so it is turned as a whole.
-  const { base, soft = 1 } = COLORS[key];
-  style.setProperty('--logo', key === 'purple' ? 'none' : `hue-rotate(${base - 295}deg) saturate(${soft})`);
+  const { base, soft = 1, strong } = COLORS[key];
+  style.setProperty('--logo', key === 'purple' ? 'none' : `hue-rotate(${(strong ?? base) - 295}deg) saturate(${strong == null ? soft : 1})`);
   document.querySelector('meta[name=theme-color]').content = `rgb(${shade('170c2b', COLORS[key]).join(', ')})`;
 }

@@ -358,7 +358,7 @@ export function me({ data, ui, canSave, sync, install }) {
   <div class="stack"><section class="card form"><h2>Color</h2>
     <div class="colors" role="group" aria-label="Color">${Object.entries(COLORS).map(([key, { name: label }]) => {
     const [base, glow] = sampleOf(key);
-    return button('pick-color', `<i style="background:linear-gradient(135deg, ${glow}, ${base} 62%)"></i>${label}`, { id: key, extra: `aria-pressed="${key === (s.color in COLORS ? s.color : 'purple')}"` });
+    return button('pick-color', `<i style="background:linear-gradient(135deg, ${glow} 24%, ${base} 74%)"></i>${label}`, { id: key, extra: `aria-pressed="${key === (s.color in COLORS ? s.color : 'purple')}"` });
   }).join('')}</div></section>
   ${install ? `<section class="card form"><h2>Daygrid on this computer</h2>
     <p>${install === 'installed' ? 'Daygrid is installed as an app on this computer.' : 'Install Daygrid as an app with its own window and icon.'}</p>

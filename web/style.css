@@ -247,7 +247,7 @@ input[type=range]::-moz-range-thumb { width: 34px; height: 34px; border-radius: 
 
 /* ---------- Colors ---------- */
 .colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
-.colors button { display: grid; justify-items: center; gap: 8px; padding: 12px 4px 10px; border-radius: 18px; border: 1px solid transparent; font-size: .92rem; font-weight: 600; }
+.colors button { display: grid; justify-items: center; gap: 8px; padding: 12px 4px 10px; border-radius: 18px; border: 1px solid transparent; font-size: .92rem; font-weight: 600; line-height: 1.25; text-align: center; align-content: start; }
 .colors i { width: 42px; height: 42px; border-radius: 50%; }
 .colors button:hover { background: var(--lift); }
 .colors [aria-pressed=true] { background: var(--lift); border-color: var(--ink); }
